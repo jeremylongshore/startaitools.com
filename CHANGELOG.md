@@ -1,3 +1,14 @@
+# Release v1.36.85
+
+**Release Date**: 2026-11-29
+
+## Changes since v1.36.84
+
+- chore: release v1.36.85 [skip ci] (f74e25e5)
+- assets(2026-11-28): social image and cards for rebrand-site-remap-css-design-tokens (019ec94b)
+
+---
+
 # Release v1.36.84
 
 **Release Date**: 2026-11-29
