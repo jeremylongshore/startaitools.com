@@ -1,3 +1,14 @@
+# Release v1.36.86
+
+**Release Date**: 2026-11-29
+
+## Changes since v1.36.85
+
+- chore: release v1.36.86 [skip ci] (46c0089e)
+- chore(methodology): weekly feedback-sweep 2026-11-29 (a2ea9a89)
+
+---
+
 # Release v1.36.85
 
 **Release Date**: 2026-11-29
