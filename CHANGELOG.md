@@ -1,3 +1,14 @@
+# Release v1.36.84
+
+**Release Date**: 2026-11-29
+
+## Changes since v1.36.83
+
+- chore: release v1.36.84 [skip ci] (a9718e8c)
+- post(2026-11-28): CSS Design Tokens: Rebrand a Dark Site to Light (Tier 1) (d3e9bb8e)
+
+---
+
 # Release v1.36.83
 
 **Release Date**: 2026-11-28
