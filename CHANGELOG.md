@@ -1,3 +1,14 @@
+# Release v1.36.88
+
+**Release Date**: 2026-11-30
+
+## Changes since v1.36.87
+
+- chore: release v1.36.88 [skip ci] (28087ba0)
+- assets(2026-11-29): social image and cards for brief-search-agents-to-disprove-novelty (9b83f172)
+
+---
+
 # Release v1.36.87
 
 **Release Date**: 2026-11-30
