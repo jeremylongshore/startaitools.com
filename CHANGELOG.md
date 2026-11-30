@@ -1,3 +1,14 @@
+# Release v1.36.87
+
+**Release Date**: 2026-11-30
+
+## Changes since v1.36.86
+
+- chore: release v1.36.87 [skip ci] (59e72c7e)
+- post(2026-11-29): Novelty Check with AI Search Agents: Disprove It First (Tier 1) (2537e210)
+
+---
+
 # Release v1.36.86
 
 **Release Date**: 2026-11-29
