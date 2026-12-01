@@ -1,3 +1,14 @@
+# Release v1.36.92
+
+**Release Date**: 2026-12-01
+
+## Changes since v1.36.91
+
+- chore: release v1.36.92 [skip ci] (da1aed83)
+- docs(retro): November 2026 monthly retrospective (5f5394bb)
+
+---
+
 # Release v1.36.91
 
 **Release Date**: 2026-12-01
