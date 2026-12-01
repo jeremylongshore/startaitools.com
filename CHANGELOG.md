@@ -1,3 +1,14 @@
+# Release v1.36.89
+
+**Release Date**: 2026-12-01
+
+## Changes since v1.36.88
+
+- chore: release v1.36.89 [skip ci] (57ea2797)
+- post(2026-11-30): Gitleaks or Semgrep Clean Scan: Hash Every Policy Input (Tier 2) (5e2d0fe3)
+
+---
+
 # Release v1.36.88
 
 **Release Date**: 2026-11-30
