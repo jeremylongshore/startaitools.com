@@ -1,3 +1,14 @@
+# Release v1.36.93
+
+**Release Date**: 2026-12-01
+
+## Changes since v1.36.92
+
+- chore: release v1.36.93 [skip ci] (f68d5cae)
+- fix(lint-all): refuse to run pytest on a Python minor other than CI's pin (#189) (0652370d)
+
+---
+
 # Release v1.36.92
 
 **Release Date**: 2026-12-01
