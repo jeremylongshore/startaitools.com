@@ -83,8 +83,25 @@ PYTEST=()
 if command -v pytest >/dev/null 2>&1; then PYTEST=(pytest)
 elif python3 -c 'import pytest' >/dev/null 2>&1; then PYTEST=(python3 -m pytest)
 fi
+# The suite must run on the Python minor version CI pins, read from the workflow
+# so there is one authority. On 2026-11-29 the host's pytest was a uv tool on a
+# standalone CPython 3.14 build while CI runs 3.12: that build has no
+# os.pidfd_open, and its static libffi keeps a descriptor on the interpreter
+# binary open after `import ctypes`, so 11 process-ownership tests failed here
+# and passed in CI. A different interpreter is a different gate, not this one.
+CI_PY=$(grep -m1 -oE "python-version: '[0-9]+\.[0-9]+'" .github/workflows/scripts-lint.yml \
+  | grep -oE '[0-9]+\.[0-9]+')
+PYTEST_PY_VERSION=""
+if [ "${#PYTEST[@]}" -gt 0 ]; then
+  if [ "${PYTEST[0]}" = pytest ]; then
+    PYTEST_PY=$(head -1 "$(command -v pytest)" | sed -n 's/^#![[:space:]]*//p' | awk '{print ($1 ~ /\/env$/) ? $2 : $1}')
+  else PYTEST_PY=python3; fi
+  PYTEST_PY_VERSION=$("$PYTEST_PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)
+fi
 if [ "${#PYTEST[@]}" -eq 0 ]; then
   missing_tool pytest "uv tool install pytest"
+elif [ -z "$CI_PY" ] || [ "$PYTEST_PY_VERSION" != "$CI_PY" ]; then
+  bad "pytest runs on Python ${PYTEST_PY_VERSION:-unknown} but CI pins ${CI_PY:-unknown} (fix: uv tool install --force --python ${CI_PY:-3.12} 'pytest==9.1.1' --with Pillow)"
 else
   PYTEST_OUT=$("${PYTEST[@]}" tests/ -q 2>&1)
   PYTEST_RC=$?

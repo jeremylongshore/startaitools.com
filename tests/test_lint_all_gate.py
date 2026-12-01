@@ -25,3 +25,12 @@ def test_pytest_status_is_captured_and_absence_is_a_failure():
     text = code()
     assert "PYTEST_RC=$?" in text
     assert "missing_tool pytest" in text
+
+
+def test_pytest_interpreter_must_match_the_ci_python_pin():
+    """A host pytest on another Python minor is a different gate (2026-11-29: 3.14 vs 3.12)."""
+    text = code()
+    assert "python-version:" in text and ".github/workflows/scripts-lint.yml" in text
+    assert '"$PYTEST_PY_VERSION" != "$CI_PY"' in text
+    guard = text.index('"$PYTEST_PY_VERSION" != "$CI_PY"')
+    assert guard < text.index('PYTEST_OUT=$("${PYTEST[@]}"'), "version check must precede the run"
