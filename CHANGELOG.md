@@ -1,3 +1,14 @@
+# Release v1.36.90
+
+**Release Date**: 2026-12-01
+
+## Changes since v1.36.89
+
+- chore: release v1.36.90 [skip ci] (484d5310)
+- assets(2026-11-30): social image and cards for gitleaks-clean-scan-prove-which-config-ran (d571b59d)
+
+---
+
 # Release v1.36.89
 
 **Release Date**: 2026-12-01
