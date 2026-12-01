@@ -1,3 +1,14 @@
+# Release v1.36.91
+
+**Release Date**: 2026-12-01
+
+## Changes since v1.36.90
+
+- chore: release v1.36.91 [skip ci] (3963192e)
+- chore(methodology): 2026-11 calibration report + pattern updates (170ab22c)
+
+---
+
 # Release v1.36.90
 
 **Release Date**: 2026-12-01
