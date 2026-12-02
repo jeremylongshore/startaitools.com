@@ -3,7 +3,7 @@ title = 'Let the Model Judge. Make the Code Decide.'
 slug = 'let-the-model-judge-make-the-code-decide'
 date = 2026-07-17T08:00:00-05:00
 featured = true
-weight = 1
+weight = 2
 description = "The model owns judgment. Deterministic code owns the gates, the commit, and the audit trail. How I rebuilt a daily writing pipeline so a hung session can no longer brick tomorrow."
 link = '/posts/let-the-model-judge-make-the-code-decide/'
 +++

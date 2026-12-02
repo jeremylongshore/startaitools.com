@@ -3,7 +3,7 @@ title = 'The Moat Is the Trust Layer'
 slug = 'the-moat-is-the-trust-layer'
 date = 2026-07-04T10:00:00-05:00
 featured = true
-weight = 3
+weight = 4
 description = "A local-RAG demo became Intent NEXUS. The moat is not the chatbot. It is egress control, code-enforced citations, a ledger you can check, injection defense, and evals that cannot lie quietly to you."
 link = '/posts/the-moat-is-the-trust-layer-nexus-byok-rag/'
 +++

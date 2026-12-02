@@ -3,7 +3,7 @@ title = 'Adversarial Review: The Six Lenses That Halted a Rollout'
 slug = 'adversarial-review-six-lenses'
 date = 2026-07-09T09:00:00-05:00
 featured = true
-weight = 2
+weight = 3
 description = "Six lenses, live state, eighteen risks. I thought the safety work was shipped. The review proved three assumptions were theater. The durable rule: the model proposes; the system owns identity, trust, and state."
 link = '/posts/adversarial-review-before-team-rollout/'
 +++
