@@ -15,7 +15,6 @@ QUEUE_FILE="${CROSSPOST_QUEUE_FILE:-${BLOG_DIR}/.crosspost-queue.json}"
 ASTRO_SCRIPT="${ASTRO_SCRIPT:-${SCRIPT_DIR}/transform-hugo-to-astro.sh}"
 DEVTO_SCRIPT="${DEVTO_SCRIPT:-${SCRIPT_DIR}/post-to-devto.sh}"
 HASHNODE_SCRIPT="${HASHNODE_SCRIPT:-${SCRIPT_DIR}/post-to-hashnode.sh}"
-# Medium API channel retired 2026-07-05 (manual via the posting packet now).
 
 dry_run=false
 [[ "${1:-}" == "--dry-run" ]] && dry_run=true
@@ -23,11 +22,7 @@ dry_run=false
 # shellcheck source=../../../../scripts/blog/lib-cron-common.sh
 source "$BLOG_DIR/scripts/blog/lib-cron-common.sh"
 
-# Load env — the API tokens (HASHNODE_PAT, HASHNODE_PUBLICATION_ID, DEVTO_API_KEY)
-# live in the PARENT blog/.env (per SKILL.md + references/crosspost-queue.md), NOT
-# ${BLOG_DIR}/.env (startaitools/.env, which does not exist). Sourcing only the
-# local path was a silent no-op, so cross-posts SKIPped (tokens never loaded) — the
-# Dev.to/Hashnode auto-cross-post had been dead. Try the parent first, local as fallback.
+# Shared credentials live in the parent blog directory, with a checkout-local fallback.
 for _envf in "$(dirname "$BLOG_DIR")/.env" "${BLOG_DIR}/.env"; do
   if [[ -f "$_envf" ]]; then
     set -a
@@ -75,12 +70,17 @@ DISPATCH_SCRIPT="$SCRIPT_DIR/../../../../scripts/blog/blog_crosspost_dispatch.py
 # enabled; an unreadable one stops the run rather than guessing.
 DESTINATIONS_FILE="${CROSSPOST_DESTINATIONS_FILE:-$BLOG_DIR/scripts/blog/crosspost-destinations.json}"
 HASHNODE_PAUSED=""
-if [[ -f "$DESTINATIONS_FILE" ]]; then
-  if ! HASHNODE_PAUSED=$(jq -r '(.hashnode // {}) as $h
-      | if ($h | has("enabled")) and ($h.enabled | type) != "boolean"
-        then error("hashnode.enabled must be true or false, not \($h.enabled | tojson)")
-        elif $h.enabled == false then ($h.reason // "paused by config")
-        else "" end' "$DESTINATIONS_FILE"); then
+if [[ -e "$DESTINATIONS_FILE" || -L "$DESTINATIONS_FILE" ]]; then
+  if ! HASHNODE_PAUSED=$(jq -ers '
+      if length != 1 or (.[0].hashnode.enabled | type) != "boolean" then
+        error("expected one configuration with a boolean hashnode.enabled")
+      elif .[0].hashnode.enabled then ""
+      else
+        (.[0].hashnode.reason // "" | gsub("^\\s+|\\s+$"; "")) as $reason
+        | if $reason == "" then "paused: disabled by config"
+          elif ($reason | startswith("paused:")) then $reason
+          else "paused: " + $reason end
+      end' "$DESTINATIONS_FILE"); then
     echo "ERROR: unreadable destination config: $DESTINATIONS_FILE" >&2
     exit 1
   fi
@@ -92,7 +92,7 @@ if ! $dry_run; then
 fi
 
 now=$(date -u +%s)
-queue=$(queue_state snapshot)
+queue=$(queue_state)
 count=$(echo "$queue" | jq 'length')
 tmp_root=$(mktemp -d)
 trap 'rm -rf "$tmp_root"' EXIT
@@ -106,9 +106,12 @@ echo "Processing cross-post queue ($count entries)..." >&2
 processed=0
 problems=0
 
-slugs=$(printf '%s\n' "$queue" | jq -r '.[].slug')
+# Visit pending destinations only. Re-read each candidate under the consumer lease
+# because other state writers can resolve or update it during this sweep.
+slugs=$(jq -r '.[] | select(.devto.status == "pending" or .hashnode.status == "pending") | .slug' <<< "$queue")
 while IFS= read -r slug; do
-  queue=$(queue_state snapshot)
+  [[ -n "$slug" ]] || continue
+  queue=$(queue_state)
   entry=$(printf '%s\n' "$queue" | jq -c --arg s "$slug" '.[] | select(.slug==$s)')
   [[ -n "$entry" ]] || { echo "Queue identity disappeared: $slug" >&2; exit 1; }
   canonical_url=$(echo "$entry" | jq -r '.canonical_url')
@@ -127,27 +130,31 @@ while IFS= read -r slug; do
         echo "  ERROR: could not resolve paused Hashnode row for $slug" >&2
         problems=$((problems + 1))
       }
-      queue=$(queue_state snapshot)
+      queue=$(queue_state)
       entry=$(printf '%s\n' "$queue" | jq -c --arg s "$slug" '.[] | select(.slug==$s)')
     fi
   fi
 
-  # Terminal/held rows do not need a source read or a second external delivery.
-  if ! printf '%s\n' "$entry" | jq -e '.devto.status == "pending" or .hashnode.status == "pending"' >/dev/null; then
+  # Only active destinations need the approved source (also true in dry runs).
+  if ! printf '%s\n' "$entry" | jq -e --arg pause "$HASHNODE_PAUSED" '
+    .devto.status == "pending" or ($pause == "" and .hashnode.status == "pending")
+  ' >/dev/null; then
     continue
   fi
   # The producer publishes from an isolated worktree. Read approved committed
   # bytes; the owner's unchanged HEAD and untracked files are not source authority.
   source_dir=$(mktemp -d "$tmp_root/source.XXXXXX")
-  hugo_file="$source_dir/post.md"
+  hugo_file="$source_dir/$slug.md"
   if ! printf '%s' "$entry" | python3 "$SOURCE_SCRIPT" --repo "$BLOG_DIR" --output "$hugo_file"; then
     echo "  ERROR: Approved committed source unavailable for $slug; delivery not attempted" >&2
     problems=$((problems + 1))
     continue
   fi
 
-  # Transform to Astro format in a temp file for the posting scripts
-  astro_tmp="${tmp_root}/${slug}.md"
+  # The transformer uses Markdown siblings to identify articles hosted by Astro.
+  # External providers need absolute links to the originals, including queued peers.
+  mkdir "$source_dir/astro"
+  astro_tmp="$source_dir/astro/$slug.md"
   if [[ -x "$ASTRO_SCRIPT" ]]; then
     "$ASTRO_SCRIPT" "$hugo_file" "$astro_tmp" 2>/dev/null || cp "$hugo_file" "$astro_tmp"
   else
@@ -167,7 +174,7 @@ while IFS= read -r slug; do
       CANONICAL_OVERRIDE="$canonical_url" python3 "$DISPATCH_SCRIPT" dispatch \
         --queue "$QUEUE_FILE" --slug "$slug" --platform devto \
         --provider "$DEVTO_SCRIPT" --source "$astro_tmp"
-      queue=$(queue_state snapshot)
+      queue=$(queue_state)
       if [[ $(printf '%s\n' "$queue" | jq -r --arg s "$slug" '.[] | select(.slug==$s) | .devto.status') == "published" ]]; then
         processed=$((processed + 1))
       fi
@@ -181,7 +188,7 @@ while IFS= read -r slug; do
 
   # Reload the other destination after the external call; never act on the
   # pre-call snapshot if another writer has already advanced it.
-  queue=$(queue_state snapshot)
+  queue=$(queue_state)
   entry=$(printf '%s\n' "$queue" | jq -c --arg s "$slug" '.[] | select(.slug==$s)')
   [[ -n "$entry" ]] || { echo "Queue identity disappeared: $slug" >&2; exit 1; }
 
@@ -200,7 +207,7 @@ while IFS= read -r slug; do
       CANONICAL_OVERRIDE="$canonical_url" python3 "$DISPATCH_SCRIPT" dispatch \
         --queue "$QUEUE_FILE" --slug "$slug" --platform hashnode \
         --provider "$HASHNODE_SCRIPT" --source "$astro_tmp"
-      queue=$(queue_state snapshot)
+      queue=$(queue_state)
       if [[ $(printf '%s\n' "$queue" | jq -r --arg s "$slug" '.[] | select(.slug==$s) | .hashnode.status') == "published" ]]; then
         processed=$((processed + 1))
       fi
@@ -212,20 +219,13 @@ while IFS= read -r slug; do
     echo "  Hashnode: waiting until $(date -d "@$hashnode_ts" '+%Y-%m-%d %H:%M')" >&2
   fi
 
-  # --- Medium ---
-  # Retired as an API channel (post-to-medium.sh removed 2026-07-05). Medium is
-  # now a MANUAL step in the Ezekiel posting packet (via Import). Entries land
-  # with medium.status="skipped"; nothing to do here. Left as a no-op comment so
-  # the completed-entry filter below (which checks .medium.status != "pending")
-  # still resolves — skipped counts as terminal.
-
 done <<< "$slugs"
 
-queue=$(queue_state snapshot)
+queue=$(queue_state)
 completed=$(echo "$queue" | jq '[.[] | . as $row | select(
-  (["published","skipped","n/a"] | index($row.devto.status)) != null and
-  (["published","skipped","n/a"] | index($row.hashnode.status)) != null and
-  (["published","skipped","n/a"] | index($row.medium.status)) != null
+  (["published","skipped","cancelled","n/a"] | index($row.devto.status)) != null and
+  (["published","skipped","cancelled","n/a"] | index($row.hashnode.status)) != null and
+  (["published","skipped","cancelled","n/a"] | index($row.medium.status)) != null
 )] | length')
 
 # Retain terminal entries as the durable idempotency record. Deleting completed

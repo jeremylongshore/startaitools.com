@@ -11,6 +11,8 @@
 # Normalizes date to YYYY-MM-DD string
 
 set -euo pipefail
+# shellcheck source=crosspost-markdown.sh
+source "$(dirname "${BASH_SOURCE[0]}")/crosspost-markdown.sh"
 
 transform_single() {
   local input="$1"
@@ -19,31 +21,13 @@ transform_single() {
   # Detect frontmatter type by first line
   local first_line
   first_line=$(head -1 "$input")
+  first_line="${first_line%$'\r'}"
 
-  local title="" date="" description="" tags="" featured="false" body=""
+  local title="" date="" description="" tags="" featured="false" body frontmatter
+  frontmatter=$(crosspost_markdown_section header "$input") || return 1
+  body=$(crosspost_markdown_section body "$input") || return 1
 
   if [[ "$first_line" == "+++" ]]; then
-    # TOML frontmatter
-    local in_frontmatter=true
-    local frontmatter=""
-    local line_num=0
-
-    while IFS= read -r line; do
-      line_num=$((line_num + 1))
-      if [[ $line_num -eq 1 ]]; then
-        continue  # skip opening +++
-      fi
-      if [[ "$line" == "+++" ]] && [[ $line_num -gt 1 ]]; then
-        in_frontmatter=false
-        continue
-      fi
-      if $in_frontmatter; then
-        frontmatter+="$line"$'\n'
-      else
-        body+="$line"$'\n'
-      fi
-    done < "$input"
-
     # Parse TOML fields
     title=$(echo "$frontmatter" | sed -n "s/^title *= *['\"]\\(.*\\)['\"] *$/\\1/p" | head -1)
     # Date: strip quotes first, then extract YYYY-MM-DD
@@ -62,29 +46,8 @@ transform_single() {
       featured="$feat_val"
     fi
 
-  elif [[ "$first_line" == "---" ]]; then
-    # YAML frontmatter
-    local in_frontmatter=true
-    local frontmatter=""
-    local line_num=0
-
-    while IFS= read -r line; do
-      line_num=$((line_num + 1))
-      if [[ $line_num -eq 1 ]]; then
-        continue  # skip opening ---
-      fi
-      if [[ "$line" == "---" ]] && [[ $line_num -gt 1 ]]; then
-        in_frontmatter=false
-        continue
-      fi
-      if $in_frontmatter; then
-        frontmatter+="$line"$'\n'
-      else
-        body+="$line"$'\n'
-      fi
-    done < "$input"
-
-    # Parse YAML fields
+  else
+    # The shared splitter accepts only TOML and YAML front matter.
     title=$(echo "$frontmatter" | sed -n 's/^title: *"\(.*\)" *$/\1/p' | head -1)
     if [[ -z "$title" ]]; then
       title=$(echo "$frontmatter" | sed -n "s/^title: *'\\(.*\\)' *$/\\1/p" | head -1)
@@ -107,9 +70,6 @@ transform_single() {
     if [[ -n "$feat_val" ]]; then
       featured="$feat_val"
     fi
-  else
-    echo "ERROR: Unknown frontmatter format in $input (first line: $first_line)" >&2
-    return 1
   fi
 
   # Fallback: use title as description if empty
@@ -191,11 +151,7 @@ transform_single() {
     echo "canonical: \"https://startaitools.com/posts/${_canon_slug}/\""
     echo "---"
     # Body: strip leading AND trailing blank lines, end with exactly one newline.
-    # `body` accumulates as `body+="$line"$'\n'`, so it ALWAYS ends in a newline;
-    # `echo` then appended a second one, so every emitted post ended `\n\n` and
-    # tripped markdownlint MD012 (no-multiple-blanks) in the consuming repo, turning
-    # its main red on every publish. Command substitution strips ALL trailing
-    # newlines; printf restores exactly one. Interior blank lines are untouched.
+    # Command substitution strips trailing newlines. printf restores exactly one.
     printf '%s\n' "$(printf '%s' "$body" | sed '/./,$!d')"
   } > "$output"
 

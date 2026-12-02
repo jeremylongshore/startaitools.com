@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Repair published Dev.to articles that show the producer's JSON-LD block as escaped text.
 
-Reads every article of the authenticated account (GET /api/articles/me/all), finds bodies that
-still contain a <script ...>...</script> block, strips it with the same helper the cross-post
+Reads GET /api/articles/me/published for the authenticated account and finds bodies with
+<script ...>...</script> blocks. It strips them with the same helper the cross-post
 scripts now use, and (only with --apply) PUTs the cleaned body back. Nothing else about the
 article is touched: title, tags, canonical_url, published state and description are not sent,
 so Dev.to keeps them. Dry run by default; prints one line per affected article and a summary.
@@ -70,15 +70,21 @@ def main() -> int:
     affected, repaired, page = [], 0, 1
     try:
         while True:
-            batch = request("GET", f"/articles/me/all?page={page}&per_page={args.per_page}", key)
+            path = f"/articles/me/published?page={page}&per_page={args.per_page}"
+            batch = request("GET", path, key)
             if not batch:
                 break
             for article in batch:
+                published_at = article.get("published_at")
+                if not published_at or article.get("published") is False:
+                    continue
+                url = article.get("url") or ""
+                if "?preview=" in url:
+                    continue
                 body = article.get("body_markdown") or ""
                 cleaned, count = strip(body)
                 if count:
-                    affected.append((article["id"], article.get("published_at", "")[:10],
-                                     article.get("url", ""), count))
+                    affected.append((article["id"], published_at[:10], url, count))
                     if args.apply:
                         request("PUT", f"/articles/{article['id']}", key,
                                 {"article": {"body_markdown": cleaned}})

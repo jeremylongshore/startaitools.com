@@ -434,7 +434,10 @@ def validate_delivery_row(filename: str, row: dict) -> None:
         allowed = (
             {"pending", "posted", "assumed_posted", "not_posted", "n/a"}
             if (filename == ".blog-syndication-ledger.json")
-            else {"pending", "dispatching", "published", "ambiguous", "failed", "skipped", "n/a"}
+            else {
+                "pending", "dispatching", "published", "ambiguous",
+                "failed", "skipped", "cancelled", "n/a",
+            }
         )
         if destination["status"] not in allowed:
             raise PublicationError("existing delivery destination state is unsupported")

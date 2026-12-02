@@ -123,6 +123,19 @@ def begin(path, slug, platform, seconds):
         return identity
 
 
+def article_url(url):
+    """Provider output can be malformed even after an accepted create."""
+    try:
+        parsed = urlparse(url)
+        return (
+            parsed.scheme == "https" and bool(parsed.hostname)
+            and parsed.username is None and bool(parsed.path.strip("/"))
+            and not any(char.isspace() for char in url)
+        )
+    except ValueError:
+        return False
+
+
 def finish(path, slug, platform, identity, code, output, error):
     with state_locked(path.parent):
         rows = load_state(path)
@@ -137,8 +150,7 @@ def finish(path, slug, platform, identity, code, output, error):
             raise PublicationError("dispatch result attempt count is invalid")
         state.update(attempts=attempts + 1, finished_at=stamp())
         url = output.strip().splitlines()[-1] if output.strip() else ""
-        parsed = urlparse(url)
-        if code == 0 and parsed.scheme == "https" and parsed.netloc and not parsed.username:
+        if code == 0 and article_url(url):
             state.update(status="published", url=url, published_at=stamp())
             state.pop("error", None)
             state.pop("retry_after", None)

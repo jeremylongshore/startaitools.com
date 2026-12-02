@@ -352,6 +352,41 @@ def queue_run(env):
     )
 
 
+def test_queue_cross_links_always_point_to_the_original_site(queue_fixture, tmp_path):
+    queue_path, env = queue_fixture
+    blog = queue_path.parent
+    second = blog / "content/posts/post.md"
+    second.write_text(
+        "+++\ntitle='Second'\nslug='post'\ndate=2020-01-01T08:00:00Z\n+++\n"
+        "See [first](/posts/fixture-post/) and [self](/posts/post/).\n"
+    )
+    commands = (
+        ["add", str(second)], ["commit", "-m", "Add linked post"], ["push", "origin", "master"]
+    )
+    for args in commands:
+        subprocess.run(["git", *args], cwd=blog, env=env, capture_output=True, check=True)
+    (first,) = read(queue_path)
+    first["hashnode"]["status"] = "skipped"
+    write(queue_path, [
+        first,
+        {**first, "slug": "post", "canonical_url": "https://startaitools.com/posts/post/"},
+    ])
+    capture = tmp_path / "captured"
+    provider = Path(env["DEVTO_SCRIPT"])
+    provider.write_text(
+        '#!/bin/sh\ncp "$1" "$CAPTURE"\nprintf "%s\\n" "https://dev.to/fixture/accepted"\n'
+    )
+    env.update(
+        ASTRO_SCRIPT=str(QUEUE_SCRIPT.with_name("transform-hugo-to-astro.sh")), CAPTURE=str(capture)
+    )
+    result = queue_run(env)
+    assert result.returncode == 0, result.stderr
+    assert all(item["devto"]["status"] == "published" for item in read(queue_path))
+    rendered = capture.read_text()
+    assert "[first](https://startaitools.com/posts/fixture-post/)" in rendered
+    assert "[self](https://startaitools.com/posts/post/)" in rendered
+
+
 def test_queue_result_merges_latest_and_does_not_post_advanced_other_destination(queue_fixture):
     path, env = queue_fixture
     result = queue_run(env)
@@ -654,6 +689,19 @@ def test_abandoned_dispatch_recovery_holds_without_send(queue_fixture):
     assert read(path)[0]["devto"]["status"] == "ambiguous"
     assert len(read(path)) == 1
     assert "Posting to Dev.to" not in result.stderr
+
+
+@pytest.mark.parametrize("url", ["https://[", "https://dev.to/", "https://wrong host/article"])
+def test_malformed_success_receipt_is_persisted_as_ambiguous(queue_fixture, url):
+    path, env = queue_fixture
+    rows = read(path)
+    rows[0]["hashnode"]["status"] = "skipped"
+    write(path, rows)
+    Path(env["DEVTO_SCRIPT"]).write_text(f"#!/bin/bash\necho '{url}'\n")
+    result = queue_run(env)
+    assert result.returncode == 1
+    state = read(path)[0]["devto"]
+    assert state["status"] == "ambiguous" and state["attempts"] == 1
 
 
 def test_unknown_provider_failure_is_held_not_retryable(queue_fixture):

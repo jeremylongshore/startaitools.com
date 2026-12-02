@@ -417,19 +417,22 @@ def fetch_replies(env: dict, days: int, senders: list) -> list:
 
     since = (datetime.now(UTC) - timedelta(days=days)).strftime("%d-%b-%Y")
     out = []
-    conn = imaplib.IMAP4_SSL(host, 993, ssl_context=ssl.create_default_context())
+    conn = imaplib.IMAP4_SSL(host, 993, ssl_context=ssl.create_default_context(), timeout=30)
     try:
         conn.login(user, password)
-        conn.select("INBOX", readonly=True)  # readonly: never mutate the mailbox
+        status, _ = conn.select("INBOX", readonly=True)
+        if status != "OK":
+            raise RuntimeError("IMAP could not open INBOX read-only")
         allowed = {s.lower() for s in senders}
         required, trusted_mx, authserv_ids = receipt_auth_config(env)
         typ, data = conn.search(None, "SINCE", since)
-        if typ != "OK":
-            return out
-        for num in (data[0].split() if data and data[0] else []):
+        if typ != "OK" or not data or not isinstance(data[0], bytes):
+            raise RuntimeError("IMAP receipt search failed")
+        for num in data[0].split():
             typ, raw = conn.fetch(num, "(RFC822)")
-            if typ != "OK" or not raw or not raw[0]:
-                continue
+            if (typ != "OK" or not raw or not isinstance(raw[0], tuple)
+                    or len(raw[0]) != 2 or not isinstance(raw[0][1], bytes)):
+                raise RuntimeError("IMAP receipt fetch failed")
             msg = email.message_from_bytes(raw[0][1])
             if actor(msg.get("From") or "").lower() not in allowed:
                 continue

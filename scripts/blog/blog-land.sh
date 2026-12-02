@@ -147,21 +147,6 @@ if [ "$RUN_WORKSPACE" != "$BLOG_DIR" ] || [ "$RUN_BRANCH" != "$CUR_BRANCH" ]; th
   log "LAND-RESULT: BLOCKED (workspace identity mismatch; no mutation)"
   exit 12
 fi
-if [ "$CUR_BRANCH" != "$RUN_BRANCH" ]; then
-  log "NOTE: on '$CUR_BRANCH', deploy branch is '$DEPLOY_BRANCH' — not force-switching (staged changes present). Landing on current branch would not deploy; refusing."
-  # A dry-run must never page: this path fired a real urgent alert when a
-  # --dry-run was exercised from a feature branch on 2026-08-04 (AAR intent-os
-  # 000-docs/145). The refusal itself still logs and exits nonzero.
-  if [ "$DRY_RUN" -eq 1 ]; then
-    log "DRY-RUN: would urgent-alert wrong-branch and exit 11."
-    log "LAND-RESULT: FAILED (wrong branch, dry-run)"
-    exit 11
-  fi
-  # If we're not on the deploy branch we cannot safely commit the post to it
-  # without risking the staged file. Treat as infra failure so a human looks.
-  urgent_alert "🚨 blog-land: wrong branch for ${TARGET_DATE}" "Working tree is on '$CUR_BRANCH' but the deploy branch is '$DEPLOY_BRANCH'. Not landing."
-  exit 11
-fi
 
 POST=$(post_exists_for_date "$POSTS_DIR" "$TARGET_DATE" || true)
 if [ -z "$POST" ]; then
@@ -198,7 +183,11 @@ if git ls-files --error-unmatch "$POST_REL" >/dev/null 2>&1 && git diff --quiet 
     log "LAND-RESULT: FAILED (existing public post has incomplete delivery state)"; exit 14;
   }
   if [ "$DRY_RUN" -eq 0 ]; then
-    "$SKILL_SCRIPTS/check-crosspost-queue.sh" >> "$LOG" 2>&1 || true
+    if ! "$SKILL_SCRIPTS/check-crosspost-queue.sh" >> "$LOG" 2>&1; then
+      log "LAND-RESULT: DEGRADED (published and live; failed stages: crosspost-queue)"
+      urgent_alert "blog-land: cross-post queue DEGRADED on replay" "Existing post '$SLUG' is live. Cross-post reconciliation failed. Inspect the queue processor log before retrying."
+      exit 15
+    fi
     rm -f "$STAGING_DIR/${TARGET_DATE}.intent.json" 2>/dev/null || true
   fi
   log "LAND-RESULT: ALREADY-LANDED (live)"
@@ -279,87 +268,21 @@ jq -e --arg d "$TARGET_DATE" --arg s "$SLUG" --arg run "$CLASSIFIER_RUN_ID" \
 PATTERN_GATE_ENFORCE_FROM="2026-08-18"
 PATTERN_ENGINE="$SKILL_SCRIPTS/apply-patterns.py"
 
-# SELF-HEAL (2026-09-03, the root fix for the receipt bug). The producer is an
-# LLM following a checklist, and twice in three weeks (2026-08-19, 2026-09-02)
-# it skipped step 2b — the classifier record landed without a pattern_engine
-# receipt and the gate below quarantined a perfectly good post, costing a
-# manual recovery each time. The engine is DETERMINISTIC: running it here over
-# the record produces byte-identical results to the producer running it, so
-# there is nothing to trust the LLM about. Heal, log loudly, then let the gate
-# verify the healed record like any other.
-#
-# Bound runs already validated this immutable authority against staged/native
-# evidence. Never rewrite it here, even while uncommitted. Missing/stale receipt
-# must fail the gate. Retain the legacy unbound heal only for explicit standalone
-# use of this block; the normal lander requires an isolated manifest above.
-# A committed legacy record is never rewritten (append-only would see deletion).
-if [ -f "$PATTERN_ENGINE" ]; then
-  if ! python3 - "$DECISIONS" "$TARGET_DATE" "$SLUG" "$PATTERN_ENGINE" "${BLOG_RUN_MANIFEST:-}" "$CLASSIFIER_RUN_ID" <<'HEAL' >> "$LOG" 2>&1; then
-import json, subprocess, sys, tempfile, os
-dec, date, slug, engine = sys.argv[1:5]
-manifest = sys.argv[5] if len(sys.argv) > 5 else ""
-run_id = sys.argv[6] if len(sys.argv) > 6 else ""
-lines = open(dec, encoding="utf-8").readlines()
-idx = None
-for i, l in enumerate(lines):
-    try:
-        d = json.loads(l)
-    except ValueError:
-        continue
-    if (d.get("date") == date and d.get("slug") == slug and d.get("tier") is not None
-            and not d.get("audit_addendum") and (not run_id or d.get("run_id") == run_id)):
-        idx = i; rec = d
-if idx is None:
-    sys.exit(0)  # no record; the no-classifier gate handles it
-probe = subprocess.run(["python3", engine, "digest"], capture_output=True, text=True)
-if probe.returncode != 0 or not probe.stdout.strip():
-    sys.stderr.write(probe.stderr)
-    raise RuntimeError(f"pattern engine digest failed or empty (exit {probe.returncode})")
-want = probe.stdout.strip()
-got = (rec.get("pattern_engine") or {}).get("ruleset_digest", "")
-if got == want and got:
-    sys.exit(0)  # receipt present and fresh
-if manifest:
-    print(f"PATTERN-GATE: bound classifier for {slug} has missing/stale receipt; authority unchanged")
-    sys.exit(0)  # the gate below refuses it; never fabricate bound authority
-# committed already? healing would create a git deletion; decline.
-diff = subprocess.run(["git", "diff", "HEAD", "--", dec], capture_output=True, text=True).stdout
-if ("+" + lines[idx].rstrip("\n")) not in diff:
-    print(f"PATTERN-HEAL: record for {slug} lacks a receipt but is already committed; leaving it for the gate")
-    sys.exit(0)
-out = subprocess.run(["python3", engine, "apply"], input=json.dumps(rec), capture_output=True, text=True)
-if out.returncode != 0 or not out.stdout.strip():
-    print(f"PATTERN-HEAL: engine failed ({out.stderr.strip()[:120]}); leaving the record for the gate")
-    sys.exit(0)
-healed = json.loads(out.stdout)
-old_tier, new_tier = rec.get("tier"), healed.get("tier")
-lines[idx] = json.dumps(healed, ensure_ascii=False, separators=(", ", ": ")) + "\n"
-fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dec))
-with os.fdopen(fd, "w", encoding="utf-8") as f:
-    f.writelines(lines)
-os.replace(tmp, dec)
-note = f" (tier {old_tier} -> {new_tier})" if old_tier != new_tier else ""
-print(f"PATTERN-HEAL: producer skipped step 2b for {slug}; ran the engine here and stamped the receipt{note}. The producer bug still exists; this stops it costing a publish day.")
-HEAL
-    REASONS+=("pattern preparation/validation failed; see logged engine error")
-  fi
-  # The current invocation already wrote its own result above. Never replay a
-  # prior run's PATTERN-HEAL warning from this append-only target-date log.
-fi
-
-if [ -f "$PATTERN_ENGINE" ]; then
-  if ! _want_digest=$(python3 "$PATTERN_ENGINE" digest 2>> "$LOG"); then
-    REASONS+=("pattern engine digest failed; see logged engine error")
-  elif [ -z "$_want_digest" ]; then
-    REASONS+=("pattern engine digest returned empty output")
-  fi
+# The producer owns the classifier. Validate its receipt without rewriting history.
+if [ ! -f "$PATTERN_ENGINE" ]; then
+  REASONS+=("pattern engine missing; cannot verify classifier receipt")
+elif ! _want_digest=$(python3 "$PATTERN_ENGINE" digest 2>> "$LOG"); then
+  REASONS+=("pattern engine digest failed; see logged engine error")
+elif [ -z "$_want_digest" ]; then
+  REASONS+=("pattern engine digest returned empty output")
+else
   _got_digest=$(jq -r --arg d "$TARGET_DATE" --arg s "$SLUG" --arg run "$CLASSIFIER_RUN_ID" \
     'select(.date==$d and .slug==$s and .tier!=null and (.audit_addendum == null or .audit_addendum == false) and ($run == "" or .run_id == $run)) | .pattern_engine.ruleset_digest // ""' \
     "$DECISIONS" 2>/dev/null | head -1)
   _gate_msg=""
   if [ -z "$_got_digest" ]; then
     _gate_msg="classifier record for $SLUG carries no pattern_engine receipt (step 2b was skipped; the tier was never checked against the learned patterns)"
-  elif [ -n "$_want_digest" ] && [ "$_got_digest" != "$_want_digest" ]; then
+  elif [ "$_got_digest" != "$_want_digest" ]; then
     _gate_msg="pattern_engine receipt for $SLUG was stamped against ruleset $_got_digest but the live ruleset is $_want_digest (record classified against a stale pattern set)"
   fi
   if [ -n "$_gate_msg" ]; then
@@ -700,46 +623,27 @@ else
     --post "$POST" --outdir "$BLOG_DIR/static/images/posts/cards" >> "$LOG" 2>&1 || true
 fi
 
-# Ship the image assets in their OWN commit. Ezekiel is remote, so a path on this
-# box is useless to him: the images have to be deployed and referenced by public
-# URL. A second commit (rather than folding them into the post commit) keeps the
-# vendor call out of the publish path entirely. If this push fails the post is
-# already live and the packet degrades to naming the local file, which is a
-# cosmetic loss rather than a failed publish.
-#
-# push_with_rebase, NOT bare git push. The post push a few seconds earlier
-# triggers release.yml, whose bot pushes a changelog commit back to master —
-# so by the time this commit is ready, the remote has ALREADY moved and a bare
-# push loses the race close to every night. Worse than the cosmetic miss: the
-# unpushed commit strands local master AHEAD of origin, the release bot keeps
-# moving origin, and the NEXT morning's preflight `git pull --ff-only` refuses
-# the diverged state and aborts the producer — no post, no packet. One lost
-# race here cost the whole 2026-08-18 publish day (found 2026-08-19).
-if git -C "$BLOG_DIR" add static/images/posts >> "$LOG" 2>&1 &&
-   ! git -C "$BLOG_DIR" diff --cached --quiet -- static/images/posts; then
-  if git -C "$BLOG_DIR" commit \
-      -m "assets(${TARGET_DATE}): social image and cards for ${SLUG}" >> "$LOG" 2>&1 &&
-     push_with_rebase "$DEPLOY_BRANCH" "$LOG"; then
-    log "Image assets committed and pushed"
-  else
-    # A conflicted `pull --rebase` inside push_with_rebase stops MID-REBASE and
-    # leaves the repo in rebase state; everything after this point (crosspost
-    # queue, ledger write) would then run against a half-rebased tree. Abort it.
-    if [ -d "$BLOG_DIR/.git/rebase-merge" ] || [ -d "$BLOG_DIR/.git/rebase-apply" ]; then
-      git -C "$BLOG_DIR" rebase --abort >> "$LOG" 2>&1 || true
-      log "aborted a half-finished rebase left by the failed image push"
-    fi
-    log "WARN: image assets did not push; isolated run evidence retained; canonical publication verified independently"
-    DEGRADED_STAGES+=("image-assets-push")
-    log "LAND-STAGE: image-assets-push=DEGRADED"
-    # Page, don't just log. A stranded commit here is not cosmetic: it diverges
-    # master and the NEXT morning's ff-only preflight aborts the whole producer
-    # (2026-08-18 lost its publish day to exactly this, and the only trace was
-    # a WARN nobody read). Same pattern as the post-push failure above.
-    urgent_alert "⚠ blog-land: image assets commit STRANDED ${TARGET_DATE}" "The image-assets commit for '${SLUG}' could not be pushed after isolated remote-race reconciliation. Canonical source publication is verified; image artifacts and unpublished commit remain in ${BLOG_DIR}. Next-day generation uses a fresh isolated remote baseline and is unaffected. Diagnose the retained run, not the owner's checkout."
-  fi
-else
-  log "No new image assets to commit"
+# Assets land in their own commit after publication. The release bot can advance
+# master between pushes. push_with_rebase handles that race and aborts failed rebases.
+ship_image_assets() {
+  local diff_rc=0
+  git -C "$BLOG_DIR" add -- static/images/posts >> "$LOG" 2>&1 || return 1
+  git -C "$BLOG_DIR" diff --cached --quiet -- static/images/posts >> "$LOG" 2>&1 || diff_rc=$?
+  case "$diff_rc" in
+    0) log "No new image assets to commit"; return 0 ;;
+    1) ;;  # Git found staged changes.
+    *) return "$diff_rc" ;;
+  esac
+  git -C "$BLOG_DIR" commit \
+    -m "assets(${TARGET_DATE}): social image and cards for ${SLUG}" >> "$LOG" 2>&1 || return 1
+  push_with_rebase "$DEPLOY_BRANCH" "$LOG" || return 1
+  log "Image assets committed and pushed"
+}
+
+if ! ship_image_assets; then
+  DEGRADED_STAGES+=("image-assets-push")
+  log "LAND-STAGE: image-assets-push=DEGRADED"
+  urgent_alert "blog-land: image assets DEGRADED ${TARGET_DATE}" "Could not stage, verify or publish the image assets for '${SLUG}'. Inspect the Git diagnostics in ${LOG} and the retained workspace ${BLOG_DIR}."
 fi
 
 # Process any due cross-posts now (idempotent; skips those not yet past +24h).

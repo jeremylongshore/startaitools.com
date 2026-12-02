@@ -74,10 +74,8 @@ VOICE_LINT="$BLOG_DIR/.claude/skills/blog-backfill/scripts/lint-post-voice.py"
 VOICE_DENYLIST="$BLOG_DIR/.claude/skills/blog-backfill/scripts/voice-denylist.json"
 HTML_GEN="$(dirname "${BASH_SOURCE[0]}")/blog-packet-html.cjs"
 EMAIL_SCRIPT=/home/jeremy/.claude/skills/email/scripts/send-email.cjs
-X_DIR=/home/jeremy/000-projects/blog/x-threads
-LI_DIR=/home/jeremy/000-projects/blog/linkedin-posts
 LOG_DIR=/home/jeremy/.local/state/blog-posting-packet
-mkdir -p "$LOG_DIR" "$X_DIR" "$LI_DIR"
+mkdir -p "$LOG_DIR"
 LOG="$LOG_DIR/packet-$(date +%Y-%m-%d).log"
 # Rolling record of recent LinkedIn openers so consecutive posts never share a first
 # line. Without it the model defaults to leading with Jeremy's operator backstory
@@ -90,16 +88,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib-cron-common.sh"
 # $(...) and any log line on stdout would pollute the captured JSON payload.
 log() { echo "[$(date -Is)] $*" | tee -a "$LOG" >&2; }
 
-# Shared Intent runtime: a per-run heartbeat for the daily
-# liveness sweep + a plain-English #cron-failures alert on any abnormal exit.
-# Guarded so a fresh clone without the lib still runs. This is what stops the
-# Ezekiel packet from failing SILENTLY — a broken send now pages instead of
-# vanishing (the 2026-07-08 "the email never fired" lesson).
-if [ -f "$HOME/bin/lib/intent-runtime.sh" ]; then
-  # shellcheck disable=SC1091
-  source "$HOME/bin/lib/intent-runtime.sh"
-  arm_fail_trap "blog-posting-packet" "$LOG"
-fi
 # Owner status line in Buzz blog-ops (non-fatal by construction; see the library).
 # shellcheck source=./lib-blog-ops-notify.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib-blog-ops-notify.sh"
@@ -193,6 +181,13 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -z "$MODE" ] && { echo "Usage: blog-posting-packet.sh <YYYY-MM-DD> | --sweep [--dry-run]" >&2; exit 64; }
+
+# A preview must neither page on failure nor refresh the scheduled job's liveness.
+if [ "$DRY_RUN" -eq 0 ] && [ -f "$HOME/bin/lib/intent-runtime.sh" ]; then
+  # shellcheck disable=SC1091
+  source "$HOME/bin/lib/intent-runtime.sh"
+  arm_fail_trap "blog-posting-packet" "$LOG"
+fi
 
 # --- Helpers -----------------------------------------------------------------
 utm() { # <bare_url> <source> <content> <campaign> [medium]
@@ -306,8 +301,6 @@ lint_voice_fields() { # <voice_json>
   done
   return "$rc"
 }
-
-fm_title() { sed -n "s/^title = ['\"]\(.*\)['\"] *$/\1/p" "$1" | head -1; }
 
 # Body text without front matter (for voice-gen + entity matching).
 post_body() { awk 'f{print} /^\+\+\+|^---/{c++} c==2 && !f {f=1}' "$1"; }
@@ -1065,106 +1058,104 @@ mark_sent() { # <slug> [sent|held]
     --file "$LEDGER_FILE" --slug "$slug" --status "$status"
 }
 
+# Sender diagnostics may contain addresses, message IDs or provider text.
+# Keep only a class in the job log and distinguish Sent-copy failure after acceptance.
+send_mail() {
+  local output rc cause
+  if [ "$DRY_RUN" -eq 1 ]; then
+    log "DRY-RUN: skipping email"
+    return 0
+  fi
+  if output=$(node "$EMAIL_SCRIPT" "$@" 2>&1); then
+    if [[ "$output" == *"Sent-folder copy failed"* ]]; then
+      log "WARN: SMTP accepted, Sent-folder copy failed"
+    fi
+    return 0
+  else
+    rc=$?
+  fi
+  case "${output,,}" in
+    *"partially failed"*) cause=partial_recipient_acceptance ;;
+    *"invalid login"*|*"authentication failed"*) cause=authentication ;;
+    *"timed out"*|*timeout*) cause=timeout ;;
+    *"connection refused"*|*econnrefused*) cause=connection_refused ;;
+    *recipient*rejected*) cause=recipient_rejected ;;
+    *"smtp_host, smtp_user and smtp_pass are required"*) cause=configuration ;;
+    *) cause=unclassified ;;
+  esac
+  log "ERROR: mail sender failed (class=$cause, exit=$rc)"
+  return "$rc"
+}
+
 send_packet() { # <html_file> <subject>
   local html="$1" subject="$2"
   local -a to_args=(--to "$EZEKIEL_EMAIL")
   for t in "${EXTRA_TO[@]:-}"; do [ -n "$t" ] && to_args+=(--to "$t"); done
   [ -n "$PACKET_CC" ] && to_args+=(--cc "$PACKET_CC")
   for c in "${EXTRA_CC[@]:-}"; do [ -n "$c" ] && to_args+=(--cc "$c"); done
-  if [ "$DRY_RUN" -eq 1 ]; then
-    log "DRY-RUN: would email '$subject' to $EZEKIEL_EMAIL (cc $PACKET_CC). HTML: $html"
-    return 0
-  fi
-  node "$EMAIL_SCRIPT" "${to_args[@]}" --subject "$subject" --html "$html"
+  send_mail "${to_args[@]}" --subject "$subject" --html "$html"
 }
 
 # --- Main --------------------------------------------------------------------
 log "=== posting-packet start (mode=$MODE date=${TARGET_DATE:-} dry_run=$DRY_RUN) ==="
 
-# Collect target ledger entries.
-validate_json "$LEDGER_FILE" || log "No/invalid ledger at $LEDGER_FILE — nothing to do."
-declare -a ENTRIES=()
-if [ "$MODE" = "date" ]; then
-  entry=$(jq -c --arg d "$TARGET_DATE" '.[] | select(.date==$d)' "$LEDGER_FILE" 2>/dev/null | head -1)
-  [ -n "$entry" ] && ENTRIES+=("$entry")
-else # sweep: all unpacketed
-  while IFS= read -r e; do [ -n "$e" ] && ENTRIES+=("$e"); done < <(jq -c '.[] | select(.packet_sent != true)' "$LEDGER_FILE" 2>/dev/null)
+# Read one snapshot so a concurrent land cannot change the answer between
+# selecting entries and deciding whether to send a quiet-day heartbeat.
+if ! ledger=$(jq -cse '
+  select(length == 1) | .[0] |
+  select(type == "array" and all(.[]; type == "object" and
+    (.date | type) == "string" and (.slug | type) == "string"))
+' "$LEDGER_FILE" 2>/dev/null); then
+  log "ERROR: syndication ledger missing or unparseable, or has invalid records"
+  exit 1
 fi
 
-# Dead-producer detection, INDEPENDENT of whether anything is queued. It used
-# to live inside the nothing-queued branch only, which reopened the gap in one
-# case: a stale unpacketed entry from a failed email retry would take the
-# normal packet path and the check never ran. Sweep mode only (a --date rerun
-# is a human at a keyboard), and only against a ledger that actually parses —
-# an unreadable ledger must say "ledger unreadable", not accuse the producer.
-GAP_ALERTED=0
+declare -a ENTRIES=()
+if [ "$MODE" = "date" ]; then
+  entry=$(jq -c --arg d "$TARGET_DATE" 'first(.[] | select(.date == $d)) // empty' <<< "$ledger")
+  [ -n "$entry" ] && ENTRIES+=("$entry")
+else
+  mapfile -t ENTRIES < <(jq -c '.[] | select(.packet_sent != true)' <<< "$ledger")
+fi
+
+missing_yesterday=0
+PACKET_FAILURES=0
 if [ "$MODE" = "sweep" ]; then
   _yesterday=$(date -d yesterday +%Y-%m-%d)
-  if jq -e . "$LEDGER_FILE" >/dev/null 2>&1; then
-    if ! jq -e --arg d "$_yesterday" 'map(select(.date==$d)) | length > 0' "$LEDGER_FILE" >/dev/null 2>&1; then
-      log "GAP: no ledger entry for $_yesterday — the 04:00 producer likely failed; alerting."
-      # NOTE: a post hand-committed around blog-land.sh also has no ledger entry
-      # and will trip this. That is accepted: a false "check the backfill" beats
-      # a silent lost day, and the by-hand path is rare and self-aware.
-      if [ "$DRY_RUN" -eq 0 ]; then
-        if node "$EMAIL_SCRIPT" --to jeremy@intentsolutions.io \
-          --subject "[blog-daily-${_yesterday}] ⚠ No post landed for $_yesterday — check the 04:00 backfill" \
-          --body "$(printf 'Yesterday (%s) has NO entry in the syndication ledger, so the 04:00 producer likely failed or its post was quarantined. This is NOT a quiet day.\n\nCheck:\n  ~/.local/state/blog-backfill-daily/run-%s.log\n  any 🚨 alert email from around 04:00\n  .blog-quarantine/ in the repo\n\nThe syndication sweep itself ran fine and will packet the post as soon as it lands (re-run the backfill, then blog-posting-packet.sh --sweep).\n' "$_yesterday" "$_yesterday")" \
-          >/dev/null 2>&1; then
-          GAP_ALERTED=1
-        else
-          log "WARN: gap alert email failed"
-        fi
-      else
-        log "DRY-RUN: would send gap alert for $_yesterday"; GAP_ALERTED=1
+  if ! jq -e --arg d "$_yesterday" 'any(.[]; .date == $d)' <<< "$ledger" >/dev/null; then
+    # A 04:00 producer can still be running when the 05:00 packet sweep starts.
+    # Observe the kernel's lock list without ever taking the producer's lock.
+    if lslocks --noheadings --raw --notruncate --output PATH | grep -Fx /tmp/blog-pipeline.lock >/dev/null; then
+      log "No ledger entry for $_yesterday yet; a pipeline run holds the lock. Deferring gap alert."
+    else
+      log "GAP: no ledger entry for $_yesterday at sweep time"
+      if ! send_mail --to jeremy@intentsolutions.io \
+          --subject "[blog-daily-${_yesterday}] No post landed for $_yesterday by packet sweep" \
+          --body "Check the daily run log for $_yesterday and the quarantine before retrying. The next sweep picks up pending packets."; then
+        PACKET_FAILURES=$((PACKET_FAILURES + 1))
       fi
     fi
-  else
-    log "WARN: ledger at $LEDGER_FILE is missing or unparseable — cannot judge whether yesterday landed"
+    missing_yesterday=1
   fi
 fi
 
 if [ "${#ENTRIES[@]}" -eq 0 ]; then
-  # Heartbeat: silence is never valid on the sweep cron.
-  if [ "$MODE" = "sweep" ]; then
-    # A no-packet morning is a valid no-op, but SILENCE reads as failure
-    # (incident 2026-07-17: no way to tell a quiet morning from a broken pipeline
-    # — the ntfy NO-PACKET heartbeat was retired 2026-06-13 and never replaced).
-    # Send a short POSITIVE heartbeat so every morning produces a visible signal.
-    # The liveness beat + daily sweep still cover the "cron stopped firing" case.
-    # The ⚠ gap alert above already covered a dead-producer morning; sending a
-    # "healthy" heartbeat on top of it would be the contradicting pair of emails
-    # this whole change exists to eliminate (2026-08-19: 🚨 abort at 04:00,
-    # "pipeline healthy" at 05:00). One morning, one verdict.
-    if [ "$GAP_ALERTED" -eq 1 ]; then
-      log "gap alert already sent — suppressing the healthy heartbeat."
-      log "=== posting-packet end (0 packets) ==="
-      exit 0
-    fi
-    # Empty selection alone can mean a broken/missing ledger. Quiet activity
-    # requires an array, yesterday present, and every entry explicitly sent.
-    if [ "$DRY_RUN" -eq 0 ] && jq -e --arg d "$_yesterday" '
-      type == "array" and any(.[]; .date == $d)
-      and all(.[]; .packet_sent == true)
-    ' "$LEDGER_FILE" >/dev/null 2>&1; then
-      blog_activity_emit blog-packet nothing_due "$(date +%F)"
-    fi
-    log "No unpacketed posts — nothing to send; sending positive heartbeat email."
-    [ "$DRY_RUN" -eq 1 ] || log "$(blog_ops_post "Posting packet: nothing due today ($(date +%F))." blog-posting-packet)"
-    _latest=$(jq -r 'sort_by(.date) | last | "\(.date)  \(.slug)"' "$LEDGER_FILE" 2>/dev/null)
-    if node "$EMAIL_SCRIPT" --to jeremy@intentsolutions.io \
-      --subject "✓ Blog pipeline healthy — nothing new to syndicate ($(date +%Y-%m-%d))" \
-      --body "$(printf 'The blog syndication sweep ran clean and found nothing new to send Ezekiel. This is a normal quiet day, NOT a failure.\n\nWhy no Ezekiel packet: every post in the syndication ledger is already marked packet_sent. A fresh packet goes out the morning after a NEW post lands.\n\nMost recent post in the ledger:\n  %s\n\nIf you expected a new post: the daily backfill produces the PRIOR day post; if that day already had one, it no-ops. See ~/.local/state/blog-backfill-daily/ for todays run.\n' "${_latest:-unknown}")" \
-      >/dev/null 2>&1; then
-      log "heartbeat email sent to jeremy@intentsolutions.io"
-    else
-      log "WARN: heartbeat email failed"
-    fi
+  if [ "$MODE" = "date" ]; then
+    log "No ledger entry for $TARGET_DATE"
+  elif [ "$missing_yesterday" -eq 1 ]; then
+    log "Yesterday is missing; suppressing the healthy heartbeat."
+  elif [ "$DRY_RUN" -eq 1 ]; then
+    log "DRY-RUN: no packets due; skipping heartbeat"
   else
-    log "No ledger entry for $TARGET_DATE — nothing to build."
+    _latest=$(jq -r 'max_by(.date) | "\(.date)  \(.slug)"' <<< "$ledger")
+    send_mail --to jeremy@intentsolutions.io \
+      --subject "✓ Blog pipeline healthy — nothing new to syndicate ($(date +%Y-%m-%d))" \
+      --body "All entries in the syndication ledger have a packet delivery receipt. Most recent post: $_latest." || exit 1
+    blog_activity_emit blog-packet nothing_due "$(date +%F)"
+    log "$(blog_ops_post "Posting packet: nothing due today ($(date +%F))." blog-posting-packet)"
   fi
   log "=== posting-packet end (0 packets) ==="
-  exit 0
+  exit "$PACKET_FAILURES"
 fi
 
 # Build each post's HTML fragment; merge into ONE email (never N emails).
@@ -1179,7 +1170,6 @@ TMP_HTML=$(mktemp --suffix=.html)
 } > "$TMP_HTML"
 
 declare -a SENT_SLUGS=(); declare -a SENT_DATES=(); declare -a SENT_CARDS=(); declare -a SENT_STATUS=(); SUBJECT_BITS=""
-PACKET_FAILURES=0
 first=1
 for entry in "${ENTRIES[@]}"; do
   slug=$(printf '%s' "$entry" | jq -r '.slug')
@@ -1220,8 +1210,8 @@ SUBJECT="📣 POST THIS — X + LinkedIn"
 SUBJECT="$SUBJECT — $(printf '%s' "$SUBJECT_BITS" | cut -c1-80)"
 
 if send_packet "$TMP_HTML" "$SUBJECT"; then
-  log "Packet emailed to $EZEKIEL_EMAIL (${#SENT_SLUGS[@]} post(s))"
   if [ "$DRY_RUN" -eq 0 ]; then
+    log "Packet emailed (${#SENT_SLUGS[@]} post(s))"
     for _i in "${!SENT_SLUGS[@]}"; do
       slug="${SENT_SLUGS[$_i]}"
       if mark_sent "$slug" "${SENT_STATUS[$_i]}"; then
@@ -1248,7 +1238,7 @@ if send_packet "$TMP_HTML" "$SUBJECT"; then
     fi
   fi
 else
-  log "ERROR: packet email failed — packet_sent NOT marked (will retry next sweep)"
+  log "ERROR: packet email failed; packet_sent NOT marked"
   rm -f "$TMP_HTML"; exit 1
 fi
 

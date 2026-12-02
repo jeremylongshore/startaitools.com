@@ -166,7 +166,7 @@ A **produce, land, illustrate, syndicate** chain, split so an LLM is never in th
 1. **Produce.** The `/blog-backfill` skill writes the post, a `decisions.jsonl` record and a readiness sentinel in `.blog-staging/`, inside an isolated run workspace, and does no git. It stages each mandatory agent's result plus a hash-bound `roles.json` receipt; that receipt is what proves the required agents ran.
 2. **Land.** `blog-land.sh` verifies the sentinel, the contract, the receipts, voice lint and a Hugo build. Only then does it commit and push, dual-publish to tonsofskills, and queue API cross-posts. On any failed precondition it **quarantines** the post and alerts. `.blog-quarantine/` is evidence; never auto-delete it.
 3. **Illustrate.** After the push, `make-post-image.py` generates one image and commits it separately, falling back to the deterministic `make-social-card.py`. A vendor failure can never turn a good publish into a quarantine. `BLOG_IMAGE_GEN=0` disables generation.
-4. **Syndicate.** `blog-posting-packet.sh` builds an HTML posting packet (three voices, UTM-tagged links, image URLs, approved disclaimers) and emails it to the social poster, who posts by hand. Dev.to and Hashnode are cross-posted by API from `.crosspost-queue.json`.
+4. **Syndicate.** `blog-posting-packet.sh` builds an HTML posting packet (three voices, UTM-tagged links, image URLs, approved disclaimers) and emails it to the social poster, who posts by hand. The lander queues Tier 2 and 3 articles for Dev.to with a 24-hour delay. Hashnode API delivery is paused in `scripts/blog/crosspost-destinations.json` because publication requires a paid plan. The sweep records each affected Hashnode row as skipped.
 
 **Tiers.** 1 Field Note, 2 Technical Deep-Dive, 3 Case Study, 4 Distinguished Paper (manual, `/blog-research-article`). The only binding length rule is the lander's cap (`LAND_TIER1_MAX_LINES=145`, `LAND_TIER2_MAX_LINES=260` in `blog-land.sh`), which caps the shipped tier; `feedback-sweep.py` and `blogpipe/publication.py` mirror it under a parity test. Line counts in writer instructions are targets, not limits.
 
@@ -191,7 +191,7 @@ Host cron drives the pipeline. **The versioned schedule is `scripts/blog/host/bl
 | 03:45 daily | `scripts/blog/blog-checkout-sync.sh` | Fast-forwards this checkout to `origin/master` so cron runs merged scripts. Fast-forward only; a refusal alerts, and `host-drift-check.py` reports a checkout left behind for more than 36 hours. |
 | 04:00 daily | `scripts/blog/blog-backfill-daily.sh` | Produces yesterday's post in an isolated workspace, then runs the lander. `--date YYYY-MM-DD` recovers one missed day through the same guards. |
 | 05:00 daily | `scripts/blog/blog-posting-packet.sh --sweep` | Builds and emails the posting packet for each unsent post; marks delivery in the ledger, never publication. |
-| 05:30 daily | `scripts/blog/blog-crosspost-sweep.sh` | Sends due Dev.to and Hashnode cross-posts from the queue. |
+| 05:30 daily | `scripts/blog/blog-crosspost-sweep.sh` | Sends due Dev.to articles and applies the configured Hashnode pause to pending rows. |
 | 06:15 daily | `scripts/blog/native-metrics-devto.py` | Read-only Dev.to metrics collector; records an explicit status row rather than a silent zero. |
 | 06:30 daily | `scripts/blog/web-analytics-daily.sh` | Emails the daily portfolio analytics brief. |
 | 07:30 daily | `scripts/blog/blog-syndication-ingest.sh` | Reads authenticated receipt emails and URL pastes, appends `publication_evidence`, then runs the unverified-post dead-man check. |

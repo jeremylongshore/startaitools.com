@@ -124,7 +124,8 @@ class FakeIMAP:
     messages: list = []
     calls: list = []
 
-    def __init__(self, host, port, ssl_context=None):
+    def __init__(self, host, port, ssl_context=None, *, timeout):
+        assert 0 < timeout <= 60
         FakeIMAP.calls.append(("connect", host))
 
     def login(self, user, password):
@@ -169,6 +170,16 @@ def ingest_args(**kw):
     base = dict(days=14, sender=None, dry_run=False, paste_file=None, no_mail=False)
     base.update(kw)
     return argparse.Namespace(**base)
+
+
+@pytest.mark.parametrize("operation", ["select", "search", "fetch"])
+def test_imap_rejects_incomplete_receipt_scan(ingest, ledger, monkeypatch, operation):
+    original = ledger.read_bytes()
+    FakeIMAP.messages = [b"From: someone@example.invalid"]
+    monkeypatch.setattr(FakeIMAP, operation, lambda *a, **kw: ("NO", [b"unavailable"]))
+    with pytest.raises(RuntimeError, match="IMAP"):
+        ingest.fetch_replies(ingest.load_env(), 14, ["someone@example.invalid"])
+    assert ledger.read_bytes() == original
 
 
 # --- blogpipe/evidence.py --------------------------------------------------------
@@ -463,6 +474,7 @@ def test_the_send_loop_marks_a_hold_payload_held(tmp_path):
     shell = f"""
 set -uo pipefail
 DRY_RUN=0
+PACKET_FAILURES=0
 PACKET_PLANE_CARD=0
 HTML_GEN=/offline/renderer
 EZEKIEL_EMAIL=fixture@example.invalid

@@ -26,9 +26,7 @@ Usage:
 Default output: <repo>/.native-metrics.jsonl (gitignored runtime state, beside
 .crosspost-queue.json and .blog-syndication-ledger.json).
 
-Proposed schedule (NOT installed): daily 06:15, after the 05:30 crosspost
-sweep and before the 06:30 analytics brief:
-  15 6 * * * <repo>/scripts/blog/native-metrics-devto.py
+The daily collection schedule is defined in scripts/blog/host/blog-cron.manifest.
 Dev.to counts are cumulative lifetime numbers, so consumers derive deltas
 between observations; one observation per day is enough. A re-run on a UTC
 date that already has a successful Dev.to observation in the log writes

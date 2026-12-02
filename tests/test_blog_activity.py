@@ -54,7 +54,10 @@ def quiet_recommendation():
 
 
 def quiet_packet():
-    return section("blog-posting-packet.sh", "GAP_ALERTED=0", "# Build each post's HTML")
+    return (
+        section("blog-posting-packet.sh", "send_mail() {", "send_packet() {")
+        + section("blog-posting-packet.sh", "# Read one snapshot", "# Build each post's HTML")
+    )
 
 
 class Harness:
@@ -307,31 +310,76 @@ bd() {{ printf '%s' {shlex.quote(response)}; }}
 
 
 @pytest.mark.parametrize(
-    "ledger,dryrun,gap_mail_rc,expected",
+    "ledger,dryrun,locked,mail_rc,expected_rc,subject,quiet",
     [
-        ([{"date": "2026-10-25", "packet_sent": True}], 0, 0, 1),
-        ([{"date": "2026-10-25", "packet_sent": True}], 1, 0, 0),
-        ([{"date": "2026-10-25", "packet_sent": False}], 0, 0, 0),
-        ([], 0, 1, 0),
-        ({"bad": "ledger"}, 0, 1, 0),
-        (None, 0, 1, 0),
+        ("sent", 0, False, 0, 0, "nothing new", True),
+        ("sent", 1, False, 0, 0, None, False),
+        ("sent", 0, False, 1, 1, "nothing new", False),
+        ("[]", 0, False, 0, 0, "No post landed", False),
+        ("[]", 0, False, 1, 1, "No post landed", False),
+        ("[]", 0, True, 0, 0, None, False),
+        ("[]", 1, False, 0, 0, None, False),
+        ('{"bad":"ledger"}', 0, False, 0, 1, None, False),
+        ("[] []", 0, False, 0, 1, None, False),
+        ("[{}]", 0, False, 0, 1, None, False),
+        ("broken", 0, False, 0, 1, None, False),
+        (None, 0, False, 0, 1, None, False),
     ],
 )
-def test_packet_empty_selection_needs_healthy_ledger_even_if_gap_email_fails(
-    h, ledger, dryrun, gap_mail_rc, expected
+def test_packet_reports_only_an_observed_quiet_day(
+    h, ledger, dryrun, locked, mail_rc, expected_rc, subject, quiet
 ):
-    (h.path / "ledger.json").write_text(json.dumps(ledger) if ledger is not None else "broken")
+    if ledger == "sent":
+        ledger = json.dumps([{"date": "2026-10-25", "slug": "fixture", "packet_sent": True}])
+    if ledger is not None:
+        (h.path / "ledger.json").write_text(ledger)
     prelude = f"""
 MODE=sweep
-ENTRIES=()
 LEDGER_FILE=ledger.json
 DRY_RUN={dryrun}
-MAIL_RC={gap_mail_rc}
+MAIL_RC={mail_rc}
 date() {{ if [ "${{1:-}}" = -d ]; then echo 2026-10-25; else echo 2026-10-26; fi; }}
+lslocks() {{ echo {"/tmp/blog-pipeline.lock" if locked else "/unrelated/lock"}; }}
+node() {{ printf '%s\n' "$*" >> mail.calls; return "$MAIL_RC"; }}
+blog_ops_post() {{ echo called >> status.calls; }}
 """
     result = h.run(quiet_packet(), prelude)
-    assert result.returncode == 0, result.stderr
-    assert h.calls() == [h.expected("blog-packet", "nothing_due", "2026-10-26")] * expected
+    assert result.returncode == expected_rc, result.stderr
+    assert h.calls() == ([h.expected("blog-packet", "nothing_due", "2026-10-26")] if quiet else [])
+    assert (h.path / "status.calls").exists() == quiet
+    mail = h.path / "mail.calls"
+    if subject is None:
+        assert not mail.exists()
+    else:
+        assert mail.read_text().count("--subject") == 1
+        assert subject in mail.read_text()
+
+
+@pytest.mark.parametrize(
+    "diagnostic,code,classification",
+    [
+        ("Email PARTIALLY FAILED", 1, "partial_recipient_acceptance"),
+        ("SMTP send failed: Connection timed out", 1, "timeout"),
+        ("SMTP send failed: Invalid login", 1, "authentication"),
+        ("SMTP send failed: ECONNREFUSED", 1, "connection_refused"),
+        ("SMTP send failed: all recipients were rejected", 1, "recipient_rejected"),
+        ("Cannot start sender", 127, "unclassified"),
+        ("Sent-folder copy failed (mail WAS delivered)", 0, "SMTP accepted"),
+    ],
+)
+def test_packet_mail_logs_safe_diagnosis_and_preserves_sender_exit(
+    h, diagnostic, code, classification
+):
+    prelude = """
+log() { echo "$*" >&2; }
+node() { echo "$DIAGNOSTIC PRIVATE mail@example.invalid" >&2; return "$MAIL_RC"; }
+"""
+    body = section("blog-posting-packet.sh", "send_mail() {", "send_packet() {")
+    result = h.run(body + "\nsend_mail --subject fixture", prelude,
+                   {"DIAGNOSTIC": diagnostic, "MAIL_RC": str(code)})
+    assert result.returncode == code
+    assert classification in result.stderr
+    assert "PRIVATE" not in result.stderr and "@" not in result.stderr
 
 
 @pytest.mark.parametrize("body", [daily(), packet(), rollup(), recommendation()])

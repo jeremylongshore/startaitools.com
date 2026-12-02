@@ -200,10 +200,6 @@ def publication_status(row: dict, surface: str) -> str:
     return "unknown"
 
 
-def has_receipt(row: dict) -> bool:
-    return any(publication_status(row, surface) == "posted" for surface in SURFACES)
-
-
 def is_held(row: dict) -> bool:
     return row.get("packet_status") == "held"
 
