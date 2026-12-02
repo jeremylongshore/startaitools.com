@@ -83,6 +83,8 @@ Builds the per-post **Ezekiel posting packet** (v3 HTML: X raw + LinkedIn person
 
 Independent, idempotent sweep for due Dev.to and Hashnode cross-posts from the cross-post queue.
 
+**Delivery trace.** The packet log records transport status. Private monthly SMTP receipts live under `~/.local/state/blog-posting-packet/receipts/smtp-YYYY-MM.jsonl`. Match the article slug and UTC attempt time, then use the recorded Message-ID to look in Sent and request an MXroute trace for the affected recipient. Check Junk, quarantine and mailbox rules. An accepted address shows SMTP handoff; a missing field means the sender returned no evidence for it. A failed Sent copy after acceptance can leave a real delivery without a Sent entry. For partial delivery, check the accepted and rejected lists before retrying to avoid duplicating mail to accepted recipients. Keep recipient-level receipts private.
+
 ### `scripts/blog/native-metrics-devto.py`
 
 Read-only Dev.to native-metrics collector (Layer A): appends per-article observations, or one explicit `unavailable`/`auth_failed` status record, never a silent zero. Inline crontab wrapper writes the `native-metrics-devto` liveness `.beat`/`.ok`.
