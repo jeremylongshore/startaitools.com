@@ -1,3 +1,14 @@
+# Release v1.38.4
+
+**Release Date**: 2026-12-02
+
+## Changes since v1.38.3
+
+- chore: release v1.38.4 [skip ci] (edd35c71)
+- fix(blog): fail the next-topics refresh when the producer fails instead of mailing an empty queue (#197) (bdeeb2d9)
+
+---
+
 # Release v1.38.3
 
 **Release Date**: 2026-12-02
