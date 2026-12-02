@@ -46,9 +46,11 @@ def main():
             receipt["sent_copy"] = "failed"
 
     args.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    args.directory.chmod(0o700)
     path = args.directory / f"smtp-{observed_at:%Y-%m}.jsonl"
     with open(path, "a", encoding="utf-8") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
+        os.fchmod(handle.fileno(), 0o600)
         handle.write(json.dumps(receipt, sort_keys=True) + "\n")
         handle.flush()
         os.fsync(handle.fileno())

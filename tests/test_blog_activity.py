@@ -385,6 +385,10 @@ node() { echo "$DIAGNOSTIC PRIVATE mail@example.invalid" >&2; return "$MAIL_RC";
 
 
 def test_packet_transport_receipt_preserves_only_envelope_evidence(h):
+    # Correct permissions if an operator pre-created the receipt directory.
+    receipt_dir = h.path / "log" / "receipts"
+    receipt_dir.mkdir(parents=True)
+    receipt_dir.chmod(0o755)
     prelude = """
 log() { echo "$*" >&2; }
 SENT_SLUGS=(post-one post-two)
@@ -399,7 +403,8 @@ node() {
     result = h.run(body + "\nsend_mail --subject fixture", prelude)
     assert result.returncode == 1
     assert "@" not in result.stderr
-    path, = (h.path / "log" / "receipts").glob("smtp-*.jsonl")
+    path, = receipt_dir.glob("smtp-*.jsonl")
+    assert receipt_dir.stat().st_mode & 0o077 == 0
     assert path.stat().st_mode & 0o077 == 0
     raw = path.read_text()
     receipt = json.loads(raw)
