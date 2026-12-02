@@ -1,6 +1,7 @@
 +++
 title = "Your Second Brain Doesn't Learn: What Fine-Tuning Costs"
-slug = 'docs-chatbot-fine-tuning-cost'
+slug = 'second-brain-fine-tuning-cost'
+aliases = ['/posts/docs-chatbot-fine-tuning-cost/']
 date = 2026-12-02T10:00:00-06:00
 draft = false
 tags = ["ai", "llm", "rag", "search", "open-source"]
@@ -10,7 +11,7 @@ toc = true
 tldr = "Search over your documents now ships as a feature in the major AI assistants; what they barely do is learn from how your experts correct them. Tuning a model on those corrections is cheap in compute, but in our scenario model it pays for a small firm only if it saves about 18 to 44 expert-hours a month, which we found nobody has measured. The experiment that would measure it is designed, not run."
 +++
 
-If your company's AI plan is a chatbot over your documents, you are building the part the major AI products now ship as a feature. What they barely do yet is learn from how your experts correct them. This is a preview of a longer article we are writing: what our research says a model that does learn would cost, what the evidence does not prove, and the test we designed to find out whether it pays.
+If your company's AI plan is a second brain that searches your documents, you are building the part the major AI products now ship as a feature. What they barely do yet is learn from how your experts correct them. This is a preview of a longer article we are writing: what our research says a model that does learn would cost, what the evidence does not prove, and the test we designed to find out whether it pays.
 
 The short version: tuning one is cheap in compute, about $600 to $1,850 for our entire designed experiment. Running one is affordable only if it saves enough expert time, and we found nobody who has measured that for a small firm.
 
