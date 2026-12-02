@@ -29,18 +29,18 @@
 set -uo pipefail
 export PATH="${HOME}/.local/bin:${HOME}/.bun/bin:${HOME}/bin:/usr/local/bin:/usr/bin:/bin:${PATH:-}"
 
-LOG_DIR=/home/jeremy/.local/state/next-topics-refresh
+LOG_DIR="${NEXT_TOPICS_LOG_DIR:-/home/jeremy/.local/state/next-topics-refresh}"
 mkdir -p "$LOG_DIR"
 mkdir -p "$HOME/.local/state/intent-os/liveness" 2>/dev/null || true
 : > "$HOME/.local/state/intent-os/liveness/next-topics-refresh.beat" 2>/dev/null || true
 
 TODAY=$(date +%Y-%m-%d)
 LOG="$LOG_DIR/run-${TODAY}.log"
-BLOG_DIR=/home/jeremy/000-projects/blog/startaitools
+BLOG_DIR="${NEXT_TOPICS_BLOG_DIR:-/home/jeremy/000-projects/blog/startaitools}"
 STAGING="$BLOG_DIR/.next-topics.staging.jsonl"
 # the live queue (.next-topics.jsonl) is written by next-topics.py, not this wrapper — no bash var needed
-NT_PY="$BLOG_DIR/scripts/blog/next-topics.py"
-EMAIL_SCRIPT=/home/jeremy/.claude/skills/email/scripts/send-email.cjs
+NT_PY="${NEXT_TOPICS_PY:-$BLOG_DIR/scripts/blog/next-topics.py}"
+EMAIL_SCRIPT="${NEXT_TOPICS_EMAIL_SCRIPT:-/home/jeremy/.claude/skills/email/scripts/send-email.cjs}"
 
 TIMEOUT_SECS="${NEXT_TOPICS_TIMEOUT:-900}"
 AGENT_NAME="${NEXT_TOPICS_AGENT:-claude}"
@@ -117,18 +117,40 @@ esac
 
 log "Invoking ${AGENT_NAME} producer (timeout ${TIMEOUT_SECS}s, pty-wrapped)"
 T0=$(date +%s)
+RUN_OFFSET=$(wc -c < "$LOG" 2>/dev/null || echo 0)   # this run's producer output starts here
+PRODUCER_FAILED=0 PRODUCER_REASON=""
 if /usr/bin/timeout "$TIMEOUT_SECS" script -e -q -a -c "$AGENT_CMD" "$LOG" >/dev/null 2>&1; then
   WALL=$(( $(date +%s) - T0 )); log "${AGENT_NAME} exited cleanly after ${WALL}s"
 else
   EXIT=$?; WALL=$(( $(date +%s) - T0 ))
   if [ "$EXIT" = "124" ]; then log "${AGENT_NAME} TIMED OUT after ${WALL}s"; else log "${AGENT_NAME} exited ${EXIT} after ${WALL}s"; fi
-  # not fatal on its own — ingest below handles an empty/partial staging file
+  PRODUCER_FAILED=1; PRODUCER_REASON="producer exited ${EXIT}"
+fi
+# An authentication or provider failure must never read as "no candidates" (2026-09-13: expired
+# OAuth produced a routine-looking empty-queue email). Look only at this run's producer output.
+AUTH_HIT=$(tail -c "+$((RUN_OFFSET + 1))" "$LOG" 2>/dev/null \
+  | grep -m1 -oiE 'OAuth token (has )?expired|authentication_error|invalid (x-)?api[ _-]?key|401 Unauthorized|please run /login|not logged in|credit balance is too low|usage limit reached' || true)
+if [ -n "$AUTH_HIT" ]; then
+  PRODUCER_FAILED=1; PRODUCER_REASON="${PRODUCER_REASON:+$PRODUCER_REASON; }provider/auth failure: ${AUTH_HIT}"
 fi
 
 # Deterministic half: validate + dedup + append. This is what actually mutates
 # the queue; the LLM only ever wrote to staging.
-STAGED_LINES=$(grep -c . "$STAGING" 2>/dev/null || echo 0)
+STAGED_LINES=$(grep -c . "$STAGING" 2>/dev/null) || STAGED_LINES=0
 log "Staged candidates: ${STAGED_LINES}"
+if [ "$PRODUCER_FAILED" -eq 1 ] && [ "$STAGED_LINES" -eq 0 ]; then
+  # Nothing staged AND the producer failed: this is a failed run, not an empty queue. Exit
+  # non-zero so the EXIT trap sends the failure alert and the liveness .ok stays stale.
+  log "FAILED: ${PRODUCER_REASON} and nothing was staged — not a successful empty queue"
+  exit 2
+fi
+SUBJECT_NOTE=""
+if [ "$PRODUCER_FAILED" -eq 1 ]; then
+  SUBJECT_NOTE=" [producer error: ${PRODUCER_REASON}]"
+  log "WARN: ${PRODUCER_REASON}; ${STAGED_LINES} candidate(s) were staged before it, ingesting them"
+elif [ "$STAGED_LINES" -eq 0 ]; then
+  SUBJECT_NOTE=" [no new candidates; producer OK]"
+fi
 INGEST_OUT=$(python3 "$NT_PY" ingest 2>&1) || true
 log "ingest: ${INGEST_OUT}"
 VALIDATE_OUT=$(python3 "$NT_PY" validate 2>&1) || true
@@ -137,7 +159,7 @@ log "queue: ${VALIDATE_OUT}"
 # Summary email (non-fatal). Shows what got added + the current top of queue.
 TOP_OUT=$(python3 "$NT_PY" list 2>&1 | head -8)
 node "$EMAIL_SCRIPT" --to jeremy@intentsolutions.io \
-  --subject "Next-topics queue refreshed: ${TODAY} (${INGEST_OUT})" \
+  --subject "Next-topics queue refreshed: ${TODAY} (${INGEST_OUT})${SUBJECT_NOTE}" \
   --body "$(printf 'next-topics refresh for %s (agent=%s, %sd lookback).\n\n%s\n%s\n\nOpen queue (top):\n%s\n' "$TODAY" "$AGENT_NAME" "$LOOKBACK" "$INGEST_OUT" "$VALIDATE_OUT" "$TOP_OUT")" \
   >/dev/null 2>&1 || log "WARN: summary email failed"
 
