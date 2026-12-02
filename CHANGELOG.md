@@ -1,3 +1,14 @@
+# Release v1.38.3
+
+**Release Date**: 2026-12-02
+
+## Changes since v1.38.2
+
+- chore: release v1.38.3 [skip ci] (811adb51)
+- fix(features): point the home page card at the article's second-brain URL (#194) (13ab633e)
+
+---
+
 # Release v1.38.2
 
 **Release Date**: 2026-12-02
