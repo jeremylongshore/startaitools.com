@@ -1,3 +1,14 @@
+# Release v1.38.1
+
+**Release Date**: 2026-12-02
+
+## Changes since v1.38.0
+
+- chore: release v1.38.1 [skip ci] (7c7b94e4)
+- fix(posts): retitle the fine-tuning cost article to "Your Second Brain Doesn't Learn" (#192) (7a893558)
+
+---
+
 # Release v1.38.0
 
 **Release Date**: 2026-12-02
