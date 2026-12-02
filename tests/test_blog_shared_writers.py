@@ -869,7 +869,9 @@ def test_real_provider_rejected_create_has_explicit_safe_contract_and_timeouts(
     fake = tmp_path / "curl"
     fake.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$CURL_MARKER"\nprintf \'{}\\n429\\n\'\n')
     fake.chmod(0o755)
-    env.update(PATH=f"{tmp_path}:{env['PATH']}", CURL_MARKER=str(tmp_path / "curl-args"))
+    # Exercise the provider's rejection contract with the identity passed by the queue.
+    env.update(PATH=f"{tmp_path}:{env['PATH']}", CURL_MARKER=str(tmp_path / "curl-args"),
+               CANONICAL_OVERRIDE="https://startaitools.com/posts/fixture-post/")
     source = Path(env["BLOG_DIR"]) / "content/posts/fixture-post.md"
     result = subprocess.run(
         ["bash", str(QUEUE_SCRIPT.parent / f"post-to-{platform}.sh"), str(source)],

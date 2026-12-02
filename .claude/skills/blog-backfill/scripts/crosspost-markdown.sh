@@ -20,3 +20,21 @@ crosspost_field() {
 crosspost_tags() {
   sed -nE 's/^tags[[:space:]]*[:=][[:space:]]*\[(.*)\][[:space:]]*$/\1/p' <<<"$1" | head -1
 }
+
+# Governed queue entries and partner publications supply their own canonical.
+# For a manual post, use Hugo's actual route and require it to exist before a write.
+crosspost_canonical() {
+  if [[ -n "${CANONICAL_OVERRIDE:-}" ]]; then
+    printf '%s\n' "$CANONICAL_OVERRIDE"
+    return
+  fi
+  local canonical status
+  canonical=$(python3 "$(dirname "${BASH_SOURCE[0]}")/canonical-from-hugo.py" "$1" "$2") || return 1
+  status=$(curl --silent --show-error --head --output /dev/null --write-out '%{http_code}' \
+    --connect-timeout "$CONNECT_TIMEOUT" --max-time "$REQUEST_TIMEOUT" -- "$canonical") || return 1
+  if [[ "$status" != 200 ]]; then
+    echo "Canonical returned HTTP $status: $canonical. Check the live article before posting." >&2
+    return 1
+  fi
+  printf '%s\n' "$canonical"
+}

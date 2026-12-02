@@ -4,12 +4,8 @@
 # Usage: ./post-to-devto.sh <post.md> [--draft]
 #
 # Requires: DEVTO_API_KEY environment variable
-# Sets canonical_url to startaitools.com BY DEFAULT.
-# Override: set CANONICAL_OVERRIDE env var to a URL to use that instead.
-# (Used for SOW-deliverable cases where canonical lives on a partner domain,
-# e.g. CANONICAL_OVERRIDE="https://kobiton.com/blog/..." for Kobiton-canonical
-# M2 blogs. Cron jobs don't set this, so default startaitools-canonical is
-# preserved for personal-blog daily backfills.)
+# Manual posts resolve their published URL through Hugo and check the live page.
+# The governed queue supplies CANONICAL_OVERRIDE. Set it explicitly for partner canonicals.
 
 set -euo pipefail
 
@@ -42,8 +38,7 @@ description=$(crosspost_field description "$header")
 tags=$(jq -nc --arg raw "$tags_raw" '$raw | split(",")
   | map(ascii_downcase | gsub("[^a-z0-9]"; "") | select(length > 0)) | .[:4]')
 
-slug=$(basename "$input" .md)
-canonical_url="${CANONICAL_OVERRIDE:-https://startaitools.com/posts/${slug}/}"
+canonical_url=$(crosspost_canonical "$input" "$title")
 
 # Remove the canonical site's inline structured data from the syndicated body.
 body=$(crosspost_markdown_section body "$input" | python3 "$script_dir/strip-script-blocks.py")
