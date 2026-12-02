@@ -16,14 +16,48 @@ from __future__ import annotations
 import re
 import sys
 
-SCRIPT_BLOCK = re.compile(r"[ \t]*<script\b[^>]*>.*?</script>[ \t]*\n?", re.IGNORECASE | re.DOTALL)
+SCRIPT_BLOCK = re.compile(
+    r"[ \t]*<script\b[^>]*>.*?</script>[ \t]*(?:\r?\n)?(?P<blank>\r?\n)?",
+    re.IGNORECASE | re.DOTALL,
+)
+FENCE_LINE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\r\n]*)(?:\r?\n|$)", re.MULTILINE)
+
+
+def fenced_ranges(text: str):
+    opening = ""
+    start = 0
+    for line in FENCE_LINE.finditer(text):
+        marker, tail = line.groups()
+        if opening:
+            if marker.startswith(opening) and not tail.strip(" \t"):
+                yield start, line.end()
+                opening = ""
+        elif marker[0] == "~" or "`" not in tail:
+            opening, start = marker, line.start()
+    if opening:
+        yield start, len(text)
+
+
+def replace_script(match: re.Match) -> str:
+    # Drop the extra blank after a removed block between paragraphs only.
+    prefix = match.string[max(0, match.start() - 4):match.start()]
+    if prefix.endswith(("\n\n", "\r\n\r\n")):
+        return ""
+    return match["blank"] or ""
 
 
 def strip_script_blocks(text: str) -> tuple[str, int]:
-    cleaned, count = SCRIPT_BLOCK.subn("", text)
-    # Collapse the blank lines a removed block leaves behind (never more than one empty line).
-    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
-    return cleaned, count
+    parts = []
+    count = 0
+    previous = 0
+    for start, end in fenced_ranges(text):
+        prose, removed = SCRIPT_BLOCK.subn(replace_script, text[previous:start])
+        parts.extend((prose, text[start:end]))
+        count += removed
+        previous = end
+    prose, removed = SCRIPT_BLOCK.subn(replace_script, text[previous:])
+    parts.append(prose)
+    return "".join(parts), count + removed
 
 
 def main() -> int:

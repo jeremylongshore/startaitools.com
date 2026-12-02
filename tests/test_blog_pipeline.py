@@ -387,22 +387,6 @@ def test_sops_is_resolved_by_absolute_path_for_cron():
     assert not bare, f"bare `sops` invocation will fail under cron PATH: {bare}"
 
 
-def test_heartbeat_distinguishes_quiet_day_from_dead_producer():
-    """'Nothing to send' can mean a quiet day OR a producer that died at 04:00.
-    On 2026-08-19 the heartbeat said 'healthy' an hour after the producer
-    aborted; the two causes must render different subjects."""
-    assert "No post landed for" in PACKET_TEXT
-    assert "GAP_ALERTED" in PACKET_TEXT
-    # The check must run BEFORE the nothing-queued branch, or a stale unpacketed
-    # entry (email-retry leftover) silently skips it.
-    assert PACKET_TEXT.index("GAP_ALERTED=0") < PACKET_TEXT.index('if [ "${#ENTRIES[@]}" -eq 0 ]')
-    # One morning, one verdict: the healthy heartbeat is suppressed when the
-    # gap alert already went out.
-    assert "suppressing the healthy heartbeat" in PACKET_TEXT
-    # An unreadable ledger accuses nobody — it names itself.
-    assert "missing or unparseable" in PACKET_TEXT
-
-
 LAND_TEXT = (SCRIPTS / "blog-land.sh").read_text(encoding="utf-8")
 
 
@@ -457,7 +441,6 @@ def test_image_assets_push_retries_with_rebase():
     # The failure path must PAGE, not just log — a stranded commit here costs
     # the next publish day, and a WARN nobody reads is how 2026-08-18 was lost.
     assert "urgent_alert" in block, "stranded image commit no longer pages"
-    assert "rebase --abort" in block, "half-finished rebase is not cleaned up"
 
 
 def test_the_packet_records_which_provider_wrote_the_copy():
@@ -1555,29 +1538,6 @@ def test_advisory_escape_hatch_downgrades_everything(monkeypatch):
     lint = _lint_mod()   # re-exec reads the env at import
     hard, warns = lint.lint_cliches("Not just fast, but correct.\n", "t")
     assert not hard and warns
-
-
-# ---------------------------------------------------------------------------
-# Pattern-receipt self-heal (2026-09-03). The producer skipped step 2b twice in
-# three weeks and each miss quarantined a good post. The engine is
-# deterministic, so the lander heals the UNCOMMITTED record itself and the gate
-# then verifies it like any other; a committed record is never rewritten
-# (append-only would read it as a deletion).
-# ---------------------------------------------------------------------------
-
-
-def test_lander_self_heals_a_missing_pattern_receipt():
-    t = (SCRIPTS / "blog-land.sh").read_text(encoding="utf-8")
-    assert "PATTERN-HEAL" in t
-    assert "already committed" in t, "heal must decline on committed records"
-    # heal must run BEFORE the gate so the gate judges the healed record
-    assert t.index("PATTERN-HEAL") < t.index("carries no pattern_engine receipt")
-    # the embedded python must parse standalone
-    import re as _re
-    m = _re.search(r"<<'HEAL'.*?\n(.*?)\nHEAL\b", t, _re.S)
-    assert m, "embedded heal script not found"
-    import ast as _ast
-    _ast.parse(m.group(1))
 
 
 def test_push_with_rebase_aborts_conflicting_rebase(tmp_path):

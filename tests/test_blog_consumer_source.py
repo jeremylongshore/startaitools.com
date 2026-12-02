@@ -327,6 +327,7 @@ def test_packet_sweep_preserves_independent_success_but_fails_incomplete_work(tm
     shell = f"""
 set -uo pipefail
 DRY_RUN=0
+PACKET_FAILURES=0
 PACKET_PLANE_CARD=0
 HTML_GEN=/offline/renderer
 EZEKIEL_EMAIL=fixture@example.invalid

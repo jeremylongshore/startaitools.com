@@ -36,7 +36,9 @@ def shell(source, tmp_path, env=None):
     )
 
 
-def lander_tail(tmp_path, *, push_ok=True, crosspost_rc=0, live=True, queue_rows=None):
+def lander_tail(
+    tmp_path, *, push_ok=True, crosspost_rc=0, live=True, queue_rows=None, add_rc=0, diff_rc=1
+):
     """Run blog-land.sh from the image stage to the end with every effect stubbed."""
     block = LAND[LAND.index("# ---- Per-post image") :]
     skills = tmp_path / "skills"
@@ -69,7 +71,8 @@ urgent_alert() {{ printf 'ALERT: %s\\n%s\\n' "$1" "$2"; }}
 timeout() {{ return 0; }}
 git() {{
   case "$*" in
-    *"diff --cached --quiet"*) return 1 ;;   # there ARE new image assets
+    *"add -- static/images/posts"*) return {add_rc} ;;
+    *"diff --cached --quiet"*) return {diff_rc} ;;
     *) return 0 ;;
   esac
 }}
@@ -98,6 +101,15 @@ def test_failed_image_asset_push_is_degraded_not_ok(tmp_path):
     # No success line for the stage that failed.
     assert "Image assets committed and pushed" not in result.stdout
     assert "ALERT:" in result.stdout
+
+
+@pytest.mark.parametrize("add_rc,diff_rc", [(128, 0), (0, 128)])
+def test_unreadable_or_unstageable_images_are_reported_as_degraded(tmp_path, add_rc, diff_rc):
+    result = lander_tail(tmp_path, add_rc=add_rc, diff_rc=diff_rc)
+    assert result.returncode == 15
+    assert "image-assets-push=DEGRADED" in result.stdout
+    assert "No new image assets" not in result.stdout
+    assert "Image assets committed and pushed" not in result.stdout
 
 
 def test_failed_crosspost_queue_processor_is_degraded_and_alerts(tmp_path):
@@ -347,6 +359,28 @@ def test_paused_hashnode_is_never_dispatched_and_pending_rows_become_terminal(tm
     assert rows[0]["hashnode"]["status"] == "skipped"
     assert rows[0]["hashnode"]["resolutions"][0]["from"] == "pending"
     assert "paused" in result.stderr.lower()
+
+
+@pytest.mark.parametrize("reason", [None, "", "  ", "maintenance"])
+def test_disabled_destination_always_records_a_reopenable_pause(tmp_path, reason):
+    pending = {"status": "pending", "publish_after": "1970-01-01T00:00:00Z"}
+    config = {"hashnode": {"enabled": False, "reason": reason}}
+    result, rows, marker = run_processor(tmp_path, [row("a", pending)], config)
+    assert result.returncode == 0, result.stderr
+    assert not marker.exists()
+    assert rows[0]["hashnode"]["status"] == "skipped"
+    assert reopen(tmp_path / "blog/.crosspost-queue.json", "a").returncode == 0
+
+
+def test_cancelled_rows_count_as_terminal_and_do_not_need_a_source(tmp_path):
+    cancelled = row("abandoned", {"status": "cancelled"})
+    cancelled["devto"] = {"status": "cancelled"}
+    result, rows, marker = run_processor(tmp_path, [cancelled], PAUSED)
+    assert result.returncode == 0, result.stderr
+    assert "0 published, 1 terminal entries retained" in result.stderr
+    assert "=== abandoned ===" not in result.stderr
+    assert rows == [cancelled]
+    assert not marker.exists()
 
 
 def test_resolved_held_rows_let_the_sweep_exit_zero(tmp_path):

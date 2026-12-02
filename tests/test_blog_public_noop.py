@@ -173,17 +173,22 @@ rebuild_canonical_index() {{{function}
 
 
 @pytest.mark.parametrize(
-    "canary,live,dry_run",
-    [(False, True, 0), (False, False, 0), (True, False, 0), (False, True, 1), (False, False, 1)],
+    "canary,live,dry_run,queue_rc",
+    [
+        (False, True, 0, 0), (False, False, 0, 0), (True, False, 0, 0),
+        (False, True, 1, 0), (False, False, 1, 0), (False, True, 0, 1),
+    ],
 )
-def test_lander_never_returns_already_landed_when_public_missing(tmp_path, canary, live, dry_run):
+def test_lander_checks_publication_and_queue_before_reporting_success(
+    tmp_path, canary, live, dry_run, queue_rc
+):
     source = (SCRIPTS / "blog-land.sh").read_text()
     block = source.split("# ---- Idempotency: already committed?", 1)[1]
     block = block[block.index("POST_REL=") :].split("# ---- Precondition gate", 1)[0]
     sentinel = tmp_path / "2026-09-15.intent.json"
     sentinel.write_text(json.dumps({"evidence": "preserve until verified"}))
     queue = tmp_path / "check-crosspost-queue.sh"
-    queue.write_text('#!/bin/bash\nprintf "crosspost\\n" >> "$EVENTS"\n')
+    queue.write_text(f'#!/bin/bash\nprintf "crosspost\\n" >> "$EVENTS"\nexit {queue_rc}\n')
     queue.chmod(0o755)
     events = tmp_path / "events"
     result = shell(
@@ -215,6 +220,11 @@ urgent_alert() {{ printf 'alert\\n' >> "$EVENTS"; }}
     if canary:
         assert result.returncode == 21
         assert observed == []
+        assert sentinel.exists()
+    elif queue_rc:
+        assert result.returncode == 15
+        assert "LAND-RESULT: DEGRADED" in result.stdout
+        assert observed[-2:] == ["crosspost", "alert"]
         assert sentinel.exists()
     elif live:
         assert result.returncode == 21

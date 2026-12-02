@@ -28,7 +28,7 @@ def write_rows(candidate):
     candidate["authority"].write_text("".join(json.dumps(row) + "\n" for row in candidate["rows"]))
 
 
-def land_gates(candidate, tmp_path, *, source=None, bound=True):
+def land_gates(candidate, tmp_path, *, source=None):
     """Execute the actual precondition/classifier/pattern/tier and dry-run exit.
 
     Earlier manifest/producer checks and the later publication lane are outside
@@ -41,9 +41,9 @@ def land_gates(candidate, tmp_path, *, source=None, bound=True):
     variables = {
         "BLOG_DIR": candidate["root"],
         "DECISIONS": candidate["authority"],
-        "BLOG_RUN_MANIFEST": candidate["manifest"] if bound else "",
-        "BLOG_RUN_ID": RUN if bound else "",
-        "CLASSIFIER_RUN_ID": RUN if bound else "",
+        "BLOG_RUN_MANIFEST": candidate["manifest"],
+        "BLOG_RUN_ID": RUN,
+        "CLASSIFIER_RUN_ID": RUN,
         "SKILL_SCRIPTS": candidate["root"] / ".claude/skills/blog-backfill/scripts",
         "TARGET_DATE": DATE,
         "SLUG": SLUG,
@@ -153,7 +153,7 @@ def test_bound_classifier_missing_or_stale_receipt_fails_without_heal(candidate,
     before = candidate["authority"].read_bytes()
     result, log = land_gates(candidate, tmp_path)
     assert result.returncode == 10
-    assert "PATTERN-GATE: bound classifier" in log.read_text()
+    assert "pattern_engine receipt" in result.stdout
     assert "PATTERN-HEAL" not in log.read_text()
     assert "PRECONDITIONS FAILED" in result.stdout
     assert candidate["authority"].read_bytes() == before
@@ -202,40 +202,18 @@ def test_pattern_engine_failure_is_visible_and_cannot_modify_authority(
     before = candidate["authority"].read_bytes()
     result, log = land_gates(candidate, tmp_path)
     assert result.returncode == 10
-    assert "pattern preparation/validation failed" in result.stdout
+    assert "pattern engine digest" in result.stdout
     assert "FIXTURE_PATTERN_ENGINE_FAILURE" in log.read_text()
-    assert "RuntimeError: pattern engine digest failed or empty" in log.read_text()
+    assert "Pattern engine receipt OK" not in log.read_text()
     assert "PATTERN-HEAL" not in log.read_text()
     assert candidate["authority"].read_bytes() == before
 
 
-@pytest.mark.parametrize("committed", [False, True])
-def test_explicit_legacy_unbound_heal_only_changes_uncommitted_classifier(
-    candidate, tmp_path, committed
-):
-    del candidate["rows"][-2]["pattern_engine"]
-    write_rows(candidate)
-    if committed:
-        git(candidate["root"], "add", contract.DECISIONS)
-        git(
-            candidate["root"],
-            "-c",
-            "user.name=Offline",
-            "-c",
-            "user.email=fixture@example.invalid",
-            "commit",
-            "-m",
-            "explicit offline committed legacy fixture",
-        )
+def test_missing_pattern_engine_blocks_publication(candidate, tmp_path):
+    engine = candidate["root"] / ".claude/skills/blog-backfill/scripts/apply-patterns.py"
+    engine.unlink()
     before = candidate["authority"].read_bytes()
-    result, log = land_gates(candidate, tmp_path, bound=False)
-    if committed:
-        assert result.returncode == 10
-        assert "already committed" in log.read_text()
-        assert candidate["authority"].read_bytes() == before
-    else:
-        assert result.returncode == 0, result.stderr
-        assert "PATTERN-HEAL" in log.read_text()
-        rows = contract.records(candidate["authority"])
-        assert rows[-2]["pattern_engine"]["ran"] is True
-        assert rows[-1] == candidate["rows"][-1]
+    result, _ = land_gates(candidate, tmp_path)
+    assert result.returncode == 10
+    assert "cannot verify classifier receipt" in result.stdout
+    assert candidate["authority"].read_bytes() == before

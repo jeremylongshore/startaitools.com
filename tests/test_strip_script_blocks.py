@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / ".claude/skills/blog-backfill/scripts/strip-script-blocks.py"
 spec = importlib.util.spec_from_file_location("strip_script_blocks", SCRIPT)
@@ -41,6 +43,25 @@ def test_code_fence_mentioning_script_in_prose_is_not_a_block():
     cleaned, count = mod.strip_script_blocks(body)
     assert count == 0
     assert cleaned == body
+
+
+@pytest.mark.parametrize("marker", ["```", "~~~~"])
+def test_literal_scripts_and_blank_lines_in_fences_are_preserved(marker):
+    example = (
+        f"  {marker}html\n<script>example()</script>\n\n\n"
+        f"{marker[:2]}\n<script>still_code()</script>\n  {marker}{marker[0]}  \n"
+    )
+    prose = "A.\n\n\nB.\n\n"
+    cleaned, count = mod.strip_script_blocks(prose + JSONLD + "\n" + example + JSONLD)
+    assert count == 2
+    assert cleaned == prose + example
+
+
+def test_unclosed_fence_is_literal_but_inline_or_invalid_markers_do_not_open_a_fence():
+    opening = "Here are ``` backticks.\n```bad`info\n"
+    example = "```html\n<script>literal()</script>\n"
+    cleaned, count = mod.strip_script_blocks(opening + JSONLD + example)
+    assert (cleaned, count) == (opening + example, 1)
 
 
 def test_cli_passes_body_through_stdin_and_reports_count():

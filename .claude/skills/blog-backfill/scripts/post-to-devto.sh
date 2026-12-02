@@ -31,26 +31,22 @@ input="${1:?Usage: $0 <post.md> [--draft]}"
 draft_mode=false
 [[ "${2:-}" == "--draft" ]] && draft_mode=true
 
-# Parse frontmatter — handle BOTH TOML (key = '...') and YAML (key: "...") forms,
-# matched quotes, and values containing colons (greedy capture between the quotes).
-# Previously assumed Astro YAML only, so TOML posts and any colon-bearing title
-# extracted blank -> Dev.to 422 "Title can't be blank".
-_fm() { sed -nE "s/^$1[[:space:]]*[:=][[:space:]]*([\"'])(.*)\1[[:space:]]*\$/\2/p" "$input" | head -1; }
-title=$(_fm title)
-description=$(_fm description)
-# Extract tags (TOML or YAML list form), comma-separated, max 4 for Dev.to.
-# Dev.to tags: alphanumeric only, no hyphens, max 4.
-tags_raw=$(sed -nE 's/^tags[[:space:]]*[:=][[:space:]]*\[(.*)\][[:space:]]*$/\1/p' "$input" | head -1)
-tags=$(echo "$tags_raw" | tr ',' '\n' | sed "s/^ *[\"']//;s/[\"'] *\$//" | sed 's/-//g' | head -4 | paste -sd ',' -)
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=crosspost-markdown.sh
+source "$script_dir/crosspost-markdown.sh"
+header=$(crosspost_markdown_section header "$input")
+title=$(crosspost_field title "$header")
+tags_raw=$(crosspost_tags "$header")
+description=$(crosspost_field description "$header")
+# DEV accepts at most four alphanumeric tags.
+tags=$(jq -nc --arg raw "$tags_raw" '$raw | split(",")
+  | map(ascii_downcase | gsub("[^a-z0-9]"; "") | select(length > 0)) | .[:4]')
 
 slug=$(basename "$input" .md)
 canonical_url="${CANONICAL_OVERRIDE:-https://startaitools.com/posts/${slug}/}"
 
-# Extract body (everything after second ---)
-# Strip <script> blocks (the producer's inline JSON-LD) before sending: this platform escapes
-# script tags into visible text (18 of 60 recent Dev.to articles ended in a wall of
-# &quot;@context&quot;, bead startaitools-7l2). The canonical site keeps the structured data.
-body=$(awk 'BEGIN{c=0} /^(---|\+\+\+)$/{c++; next} c>=2{print}' "$input" | python3 "$(dirname "${BASH_SOURCE[0]}")/strip-script-blocks.py")
+# Remove the canonical site's inline structured data from the syndicated body.
+body=$(crosspost_markdown_section body "$input" | python3 "$script_dir/strip-script-blocks.py")
 
 # Build JSON payload
 published=true
@@ -59,7 +55,7 @@ $draft_mode && published=false
 json_payload=$(jq -n \
   --arg title "$title" \
   --arg body "$body" \
-  --arg tags "$tags" \
+  --argjson tags "$tags" \
   --arg canonical "$canonical_url" \
   --arg desc "$description" \
   --argjson published "$published" \
@@ -68,7 +64,7 @@ json_payload=$(jq -n \
       title: $title,
       body_markdown: $body,
       published: $published,
-      tags: ($tags | split(",")),
+      tags: $tags,
       canonical_url: $canonical,
       description: $desc
     }
@@ -85,20 +81,16 @@ response=$(curl --connect-timeout "$CONNECT_TIMEOUT" --max-time "$REQUEST_TIMEOU
   -H "api-key: ${DEVTO_API_KEY}" \
   -d "$json_payload")
 
-http_code=$(echo "$response" | tail -1)
-body_response=$(echo "$response" | sed '$d')
-
-if [[ "$http_code" -ge 200 ]] && [[ "$http_code" -lt 300 ]]; then
-  url=$(echo "$body_response" | jq -r '.url // "unknown"')
-  id=$(echo "$body_response" | jq -r '.id // "unknown"')
-  echo "  Published: $url (id: $id)" >&2
-  echo "$url"
-else
-  if [[ "$http_code" == "429" ]]; then
-    echo "CROSSPOST_SAFE_REJECTION" >&2
-    exit 75
-  fi
-  echo "  ERROR: HTTP $http_code" >&2
-  echo "$body_response" | jq . 2>/dev/null || echo "$body_response" >&2
+http_code=${response##*$'\n'}
+body_response=${response%$'\n'*}
+if [[ "$http_code" == "429" ]]; then
+  echo "CROSSPOST_SAFE_REJECTION" >&2
+  exit 75
+fi
+if [[ ! "$http_code" =~ ^2[0-9][0-9]$ ]]; then
+  echo "DEV article create returned HTTP $http_code" >&2
   exit 1
 fi
+
+# Forem includes a timestamp on public receipts and a preview URL on drafts.
+python3 "$script_dir/devto-receipt.py" "$canonical_url" "$draft_mode" <<<"$body_response"

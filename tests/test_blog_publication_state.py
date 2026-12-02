@@ -269,7 +269,10 @@ def test_repeated_delivery_preserves_packet_and_platform_status(run):
         },
     )
     publication.update_row(
-        queue, SLUG, {"devto": {"status": "published", "url": "https://example.invalid/p"}}
+        queue, SLUG, {
+            "devto": {"status": "published", "url": "https://example.invalid/p"},
+            "hashnode": {"status": "cancelled", "error": "operator hold"},
+        }
     )
     before = ledger.read_bytes(), queue.read_bytes()
     assert reconcile(run)["ledger_inserted"] is False
