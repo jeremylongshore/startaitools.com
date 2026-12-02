@@ -1,3 +1,14 @@
+# Release v1.38.5
+
+**Release Date**: 2026-12-02
+
+## Changes since v1.38.4
+
+- chore: release v1.38.5 [skip ci] (c139ddae)
+- fix(syndication): verify daily delivery and report incomplete workflows (#196) (59c70765)
+
+---
+
 # Release v1.38.4
 
 **Release Date**: 2026-12-02
