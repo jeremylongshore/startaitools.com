@@ -79,6 +79,8 @@ Headless MiniMax-backed Claude with registered Agents for yesterday (calendar da
 
 Builds the per-post **Ezekiel posting packet** (v3 HTML: X raw + LinkedIn personal + LinkedIn company + Substack/Medium for Tier 2+), UTM-tags every syndicated link with source/medium/campaign(slug)/content(surface), selects any approved disclaimer (fail-closed HOLD if none), emails it TO Ezekiel (CC Jeremy), marks `packet_sent` (delivery) plus `packet_status` `sent`/`held` in the ledger — never publication. Merges a multi-post day into one email. Heartbeat "NO PACKET TODAY" if nothing. Replaced `blog-social-email.sh`. (Added 2026-07-05, WS2.)
 
+**Delivery trace.** The packet log records transport status. Private monthly SMTP receipts live under `~/.local/state/blog-posting-packet/receipts/smtp-YYYY-MM.jsonl`. Match the article slug and UTC attempt time, then use the recorded Message-ID to look in Sent and request an MXroute trace for the affected recipient. Check Junk, quarantine and mailbox rules. An accepted address shows SMTP handoff; a missing field means the sender returned no evidence for it. A failed Sent copy after acceptance can leave a real delivery without a Sent entry. For partial delivery, check the accepted and rejected lists before retrying to avoid duplicating mail to accepted recipients. Keep recipient-level receipts private.
+
 ### `scripts/blog/blog-crosspost-sweep.sh`
 
 Independent, idempotent sweep for due Dev.to and Hashnode cross-posts from the cross-post queue.

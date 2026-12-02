@@ -74,6 +74,7 @@ VOICE_LINT="$BLOG_DIR/.claude/skills/blog-backfill/scripts/lint-post-voice.py"
 VOICE_DENYLIST="$BLOG_DIR/.claude/skills/blog-backfill/scripts/voice-denylist.json"
 HTML_GEN="$(dirname "${BASH_SOURCE[0]}")/blog-packet-html.cjs"
 EMAIL_SCRIPT=/home/jeremy/.claude/skills/email/scripts/send-email.cjs
+MAIL_RECEIPT="$(dirname "${BASH_SOURCE[0]}")/blog-mail-receipt.py"
 LOG_DIR=/home/jeremy/.local/state/blog-posting-packet
 mkdir -p "$LOG_DIR"
 LOG="$LOG_DIR/packet-$(date +%Y-%m-%d).log"
@@ -1061,7 +1062,7 @@ mark_sent() { # <slug> [sent|held]
 # Sender diagnostics may contain addresses, message IDs or provider text.
 # Keep only a class in the job log and distinguish Sent-copy failure after acceptance.
 send_mail() {
-  local output rc cause
+  local output rc=0 cause=accepted
   if [ "$DRY_RUN" -eq 1 ]; then
     log "DRY-RUN: skipping email"
     return 0
@@ -1070,20 +1071,25 @@ send_mail() {
     if [[ "$output" == *"Sent-folder copy failed"* ]]; then
       log "WARN: SMTP accepted, Sent-folder copy failed"
     fi
-    return 0
   else
     rc=$?
+    case "${output,,}" in
+      *"partially failed"*) cause=partial_recipient_acceptance ;;
+      *"invalid login"*|*"authentication failed"*) cause=authentication ;;
+      *"timed out"*|*timeout*) cause=timeout ;;
+      *"connection refused"*|*econnrefused*) cause=connection_refused ;;
+      *recipient*rejected*) cause=recipient_rejected ;;
+      *"smtp_host, smtp_user and smtp_pass are required"*) cause=configuration ;;
+      *) cause=unclassified ;;
+    esac
+    log "ERROR: mail sender failed (class=$cause, exit=$rc)"
   fi
-  case "${output,,}" in
-    *"partially failed"*) cause=partial_recipient_acceptance ;;
-    *"invalid login"*|*"authentication failed"*) cause=authentication ;;
-    *"timed out"*|*timeout*) cause=timeout ;;
-    *"connection refused"*|*econnrefused*) cause=connection_refused ;;
-    *recipient*rejected*) cause=recipient_rejected ;;
-    *"smtp_host, smtp_user and smtp_pass are required"*) cause=configuration ;;
-    *) cause=unclassified ;;
-  esac
-  log "ERROR: mail sender failed (class=$cause, exit=$rc)"
+  if ! python3 "$MAIL_RECEIPT" "$LOG_DIR/receipts" "$rc" "$cause" "${SENT_SLUGS[@]}" <<< "$output"; then
+    log "ERROR: private mail evidence write failed (sender exit=$rc)"
+    PACKET_FAILURES=$((PACKET_FAILURES + 1))
+  fi
+  # Preserve SMTP acceptance if the evidence store fails; the final health
+  # result reports the failure after the ledger records the actual send.
   return "$rc"
 }
 

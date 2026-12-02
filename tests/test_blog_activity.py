@@ -77,6 +77,8 @@ class Harness:
             "INTENT_ACTIVITY_ENABLED": "1",
             "INTENT_ACTIVITY_BRIDGE": str(bridge),
             "ACTIVITY_RECORD": str(self.record),
+            "MAIL_RECEIPT": str(SCRIPTS / "blog-mail-receipt.py"),
+            "LOG_DIR": str(path / "log"),
         }
         # External commands below are shell functions. Unexpected real effects
         # refuse instead of reaching an installed mailer or authenticated CLI.
@@ -380,6 +382,53 @@ node() { echo "$DIAGNOSTIC PRIVATE mail@example.invalid" >&2; return "$MAIL_RC";
     assert result.returncode == code
     assert classification in result.stderr
     assert "PRIVATE" not in result.stderr and "@" not in result.stderr
+
+
+def test_packet_transport_receipt_preserves_only_envelope_evidence(h):
+    # Correct permissions if an operator pre-created the receipt directory.
+    receipt_dir = h.path / "log" / "receipts"
+    receipt_dir.mkdir(parents=True)
+    receipt_dir.chmod(0o755)
+    prelude = """
+log() { echo "$*" >&2; }
+SENT_SLUGS=(post-one post-two)
+node() {
+  printf '%s\n' 'Email PARTIALLY FAILED' '  accepted: one@example.invalid' \
+    '  rejected: two@example.invalid' 'Message ID: <receipt@example.invalid>' \
+    '  server response: private text' 'Sending to someone@example.invalid...'
+  return 1
+}
+"""
+    body = section("blog-posting-packet.sh", "send_mail() {", "send_packet() {")
+    result = h.run(body + "\nsend_mail --subject fixture", prelude)
+    assert result.returncode == 1
+    assert "@" not in result.stderr
+    path, = receipt_dir.glob("smtp-*.jsonl")
+    assert receipt_dir.stat().st_mode & 0o077 == 0
+    assert path.stat().st_mode & 0o077 == 0
+    raw = path.read_text()
+    receipt = json.loads(raw)
+    assert receipt["classification"] == "partial_recipient_acceptance"
+    assert receipt["accepted"] == ["one@example.invalid"]
+    assert receipt["rejected"] == ["two@example.invalid"]
+    assert receipt["message_id"] == "<receipt@example.invalid>"
+    assert receipt["slugs"] == ["post-one", "post-two"]
+    assert "someone@" not in raw and "private text" not in raw
+
+
+def test_packet_receipt_write_failure_does_not_turn_smtp_acceptance_into_a_resend(h):
+    prelude = """
+log() { echo "$*" >&2; }
+PACKET_FAILURES=0
+MAIL_RECEIPT=/does/not/exist
+node() { echo 'Email sent via SMTP'; }
+"""
+    body = section("blog-posting-packet.sh", "send_mail() {", "send_packet() {")
+    result = h.run(
+        body + '\nsend_mail --subject fixture; rc=$?; echo "$rc/$PACKET_FAILURES"', prelude
+    )
+    assert result.stdout.strip() == "0/1"
+    assert "private mail evidence write failed" in result.stderr
 
 
 @pytest.mark.parametrize("body", [daily(), packet(), rollup(), recommendation()])
