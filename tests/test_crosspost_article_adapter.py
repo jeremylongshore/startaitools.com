@@ -25,21 +25,31 @@ def adapter(tmp_path):
     post = tmp_path / "fixture.md"
     post.write_text(f'+++\ntitle = "Fixture"\n+++\n{BODY}')
     payload = tmp_path / "payload.json"
+    hugo = tmp_path / "hugo"
+    hugo.write_text('#!/bin/sh\nprintf "%s\\n" "$HUGO_TABLE"\n')
+    hugo.chmod(0o755)
     curl = tmp_path / "curl"
     curl.write_text(
-        '#!/bin/sh\nwhile [ "$1" != "-d" ]; do shift; done\n'
+        '#!/bin/sh\n'
+        'for arg do if [ "$arg" = "--head" ]; then printf "%s" "$HEAD_STATUS"; exit; fi; done\n'
+        'while [ "$#" -gt 0 ] && [ "$1" != "-d" ]; do shift; done\n'
+        '[ "$1" = "-d" ] || exit 2\n'
         'printf "%s" "$2" > "$PAYLOAD"\nprintf "%s\\n201" "$FIXTURE"\n'
     )
     curl.chmod(0o755)
 
-    def invoke(response, platform="devto", draft=False):
+    def invoke(response, platform="devto", draft=False, *, canonical=CANONICAL,
+               hugo_table="", status="200"):
+        payload.unlink(missing_ok=True)
         env = {
             **os.environ,
             "PATH": f"{tmp_path}:{os.environ['PATH']}",
             "DEVTO_API_KEY": "fixture",
             "HASHNODE_PAT": "fixture",
             "HASHNODE_PUBLICATION_ID": "fixture",
-            "CANONICAL_OVERRIDE": CANONICAL,
+            "CANONICAL_OVERRIDE": canonical,
+            "HUGO_TABLE": hugo_table,
+            "HEAD_STATUS": status,
             "FIXTURE": json.dumps(response),
             "PAYLOAD": str(payload),
         }
@@ -47,9 +57,44 @@ def adapter(tmp_path):
         if draft:
             args.append("--draft")
         result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=5)
-        return result, json.loads(payload.read_text())
+        return result, json.loads(payload.read_text()) if payload.exists() else None
 
     return invoke
+
+
+ROUTE = "https://startaitools.com/posts/the-original-production-slug/"
+HUGO_HEADER = "path,slug,title,draft,permalink,kind,section"
+HUGO_ROW = f"content/posts/file-with-a-different-name.md,,Fixture,false,{ROUTE},page,posts"
+
+
+@pytest.mark.parametrize("platform", ["devto", "hashnode"])
+def test_manual_copy_uses_hugo_permalink_instead_of_filename(adapter, platform):
+    reply = ({**RECEIPT, "canonical_url": ROUTE} if platform == "devto"
+             else {"data": {"createDraft": {"draft": {"id": "draft-id"}}}})
+    result, payload = adapter(reply, platform, draft=platform == "hashnode", canonical="",
+                              hugo_table=HUGO_HEADER + "\n" + HUGO_ROW)
+    assert result.returncode == 0, result.stderr
+    actual = (payload["article"]["canonical_url"] if platform == "devto"
+              else payload["variables"]["input"]["originalArticleURL"])
+    assert actual == ROUTE
+
+
+@pytest.mark.parametrize("rows,status", [
+    ("", "200"), (HUGO_ROW + "\n" + HUGO_ROW, "200"),
+    (HUGO_ROW.replace(",false,", ",true,"), "200"), (HUGO_ROW, "404"),
+])
+def test_unresolved_manual_route_stops_before_provider_mutation(adapter, rows, status):
+    result, payload = adapter({}, canonical="", hugo_table=HUGO_HEADER + "\n" + rows, status=status)
+    assert result.returncode != 0
+    assert payload is None
+
+
+def test_partner_override_does_not_need_hugo_or_same_site_http(adapter):
+    external = "https://partner.example/engineering/article/"
+    result, payload = adapter({**RECEIPT, "canonical_url": external}, canonical=external,
+                              hugo_table="", status="403")
+    assert result.returncode == 0, result.stderr
+    assert payload["article"]["canonical_url"] == external
 
 
 @pytest.mark.parametrize("timestamp", ["2026-11-30T11:30:17Z", "2026-11-30T05:30:17.123-06:00"])
