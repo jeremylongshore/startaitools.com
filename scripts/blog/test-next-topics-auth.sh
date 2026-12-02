@@ -43,23 +43,20 @@ run() { # <mode> -> rc ; outputs in $T/out-<mode>
     bash "$T/next-topics-refresh.sh" >/dev/null 2>&1
 }
 
-run auth; rc=$?
-[ "$rc" -ne 0 ] && grep -q "failed" "$T/out-auth/mail" && ! grep -q "queue refreshed" "$T/out-auth/mail" \
-  && grep -q "LIVENESS next-topics-refresh rc=2" "$T/out-auth/alerts" \
-  && ok "expired OAuth with nothing staged fails loudly (rc=$rc), no 'refreshed' mail" \
-  || no "expired OAuth fails loudly (rc=$rc)"
+check() { # <description> <condition...>: run the condition, record pass or fail
+  local d="$1"; shift
+  if "$@"; then ok "$d"; else no "$d"; fi
+}
+auth_ok()    { [ "$1" -ne 0 ] && grep -q "failed" "$T/out-auth/mail" && ! grep -q "queue refreshed" "$T/out-auth/mail" \
+                 && grep -q "LIVENESS next-topics-refresh rc=2" "$T/out-auth/alerts"; }
+crash_ok()   { [ "$1" -eq 2 ] && ! grep -q "queue refreshed" "$T/out-crash/mail"; }
+empty_ok()   { [ "$1" -eq 0 ] && grep -q "no new candidates; producer OK" "$T/out-empty/mail"; }
+partial_ok() { [ "$1" -eq 0 ] && grep -qi "producer error: .*please run /login" "$T/out-partial/mail"; }
 
-run crash; rc=$?
-[ "$rc" -eq 2 ] && ! grep -q "queue refreshed" "$T/out-crash/mail" \
-  && ok "producer crash with nothing staged fails (rc=2)" || no "producer crash fails (rc=$rc)"
-
-run empty; rc=$?
-[ "$rc" -eq 0 ] && grep -q "no new candidates; producer OK" "$T/out-empty/mail" \
-  && ok "genuine empty run succeeds and says so" || no "genuine empty run (rc=$rc)"
-
-run partial; rc=$?
-[ "$rc" -eq 0 ] && grep -qi "producer error: .*please run /login" "$T/out-partial/mail" \
-  && ok "failure after staging ingests and flags the error" || no "partial failure flagged (rc=$rc)"
+run auth;    rc=$?; check "expired OAuth with nothing staged fails loudly, no 'refreshed' mail (rc=$rc)" auth_ok "$rc"
+run crash;   rc=$?; check "producer crash with nothing staged fails (rc=$rc)" crash_ok "$rc"
+run empty;   rc=$?; check "genuine empty run succeeds and says so (rc=$rc)" empty_ok "$rc"
+run partial; rc=$?; check "failure after staging ingests and flags the error (rc=$rc)" partial_ok "$rc"
 
 echo "next-topics-auth: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
