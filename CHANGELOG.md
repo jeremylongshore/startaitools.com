@@ -1,3 +1,14 @@
+# Release v1.37.0
+
+**Release Date**: 2026-12-02
+
+## Changes since v1.36.93
+
+- chore: release v1.37.0 [skip ci] (42364c14)
+- feat(posts): add the docs-chatbot fine-tuning cost preview article (#190) (b16df988)
+
+---
+
 # Release v1.36.93
 
 **Release Date**: 2026-12-01
