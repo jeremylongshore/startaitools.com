@@ -1149,7 +1149,7 @@ if [ "${#ENTRIES[@]}" -eq 0 ]; then
   else
     _latest=$(jq -r 'max_by(.date) | "\(.date)  \(.slug)"' <<< "$ledger")
     send_mail --to jeremy@intentsolutions.io \
-      --subject "✓ Blog pipeline healthy — nothing new to syndicate ($(date +%Y-%m-%d))" \
+      --subject "Posting packet sweep found nothing new to send ($(date +%Y-%m-%d))" \
       --body "All entries in the syndication ledger have a packet delivery receipt. Most recent post: $_latest." || exit 1
     blog_activity_emit blog-packet nothing_due "$(date +%F)"
     log "$(blog_ops_post "Posting packet: nothing due today ($(date +%F))." blog-posting-packet)"
