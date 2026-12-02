@@ -1,3 +1,14 @@
+# Release v1.38.6
+
+**Release Date**: 2026-12-02
+
+## Changes since v1.38.5
+
+- chore: release v1.38.6 [skip ci] (29309c6b)
+- docs: expand the repository contributor guide (#195) (18433e9f)
+
+---
+
 # Release v1.38.5
 
 **Release Date**: 2026-12-02
