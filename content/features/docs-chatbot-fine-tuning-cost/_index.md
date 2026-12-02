@@ -1,5 +1,5 @@
 +++
-title = "Your Docs Chatbot Doesn't Learn: What Fine-Tuning Costs"
+title = "Your Second Brain Doesn't Learn: What Fine-Tuning Costs"
 slug = 'docs-chatbot-fine-tuning-cost'
 date = 2026-12-02T10:00:00-06:00
 featured = true
