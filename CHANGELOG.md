@@ -1,3 +1,14 @@
+# Release v1.38.2
+
+**Release Date**: 2026-12-02
+
+## Changes since v1.38.1
+
+- chore: release v1.38.2 [skip ci] (39a8229c)
+- fix(posts): move the fine-tuning cost article to a second-brain URL and redirect the old one (#193) (e80929c4)
+
+---
+
 # Release v1.38.1
 
 **Release Date**: 2026-12-02
