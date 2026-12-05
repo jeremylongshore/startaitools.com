@@ -1,3 +1,14 @@
+# Release v1.38.9
+
+**Release Date**: 2026-12-05
+
+## Changes since v1.38.8
+
+- chore: release v1.38.9 [skip ci] (8909b684)
+- fix(blog): resend the posting packet without titles when the provider refuses the subject as a bounce (#202) (bcf6832a)
+
+---
+
 # Release v1.38.8
 
 **Release Date**: 2026-12-05
