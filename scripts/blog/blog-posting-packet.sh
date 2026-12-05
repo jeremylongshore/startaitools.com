@@ -1062,6 +1062,7 @@ mark_sent() { # <slug> [sent|held]
 # Keep only a class in the job log and distinguish Sent-copy failure after acceptance.
 send_mail() {
   local output rc cause
+  MAIL_FAILURE_CLASS=""
   if [ "$DRY_RUN" -eq 1 ]; then
     log "DRY-RUN: skipping email"
     return 0
@@ -1075,6 +1076,10 @@ send_mail() {
     rc=$?
   fi
   case "${output,,}" in
+    # The provider refuses a message it takes for a bounce ("550 Authenticated users are
+    # not allowed to send bounce emails"). It judges the SUBJECT: a post title that begins
+    # "Undelivered ..." was refused on every sweep from 2026-11-25 to 2026-12-04.
+    *"not allowed to send bounce"*) cause=provider_bounce_policy ;;
     *"partially failed"*) cause=partial_recipient_acceptance ;;
     *"invalid login"*|*"authentication failed"*) cause=authentication ;;
     *"timed out"*|*timeout*) cause=timeout ;;
@@ -1083,17 +1088,30 @@ send_mail() {
     *"smtp_host, smtp_user and smtp_pass are required"*) cause=configuration ;;
     *) cause=unclassified ;;
   esac
+  MAIL_FAILURE_CLASS="$cause"
   log "ERROR: mail sender failed (class=$cause, exit=$rc)"
   return "$rc"
 }
 
-send_packet() { # <html_file> <subject>
-  local html="$1" subject="$2"
+send_packet() { # <html_file> <subject> [title_free_subject]
+  local html="$1" subject="$2" fallback="${3:-}" rc
   local -a to_args=(--to "$EZEKIEL_EMAIL")
   for t in "${EXTRA_TO[@]:-}"; do [ -n "$t" ] && to_args+=(--to "$t"); done
   [ -n "$PACKET_CC" ] && to_args+=(--cc "$PACKET_CC")
   for c in "${EXTRA_CC[@]:-}"; do [ -n "$c" ] && to_args+=(--cc "$c"); done
-  send_mail "${to_args[@]}" --subject "$subject" --html "$html"
+  send_mail "${to_args[@]}" --subject "$subject" --html "$html" && return 0
+  rc=$?
+  # Post titles are written fresh every day, so no word list can keep them clear of the
+  # provider's bounce filter. When the subject is what was refused, send the same packet
+  # once more under a subject that carries no title. One retry only, and only for this
+  # class: every other failure keeps its exit code and waits for the next sweep.
+  if [ "${MAIL_FAILURE_CLASS:-}" = "provider_bounce_policy" ] \
+      && [ -n "$fallback" ] && [ "$fallback" != "$subject" ]; then
+    log "WARN: provider refused the packet subject as a bounce; retrying once with a title-free subject"
+    send_mail "${to_args[@]}" --subject "$fallback" --html "$html"
+    return
+  fi
+  return "$rc"
 }
 
 # --- Main --------------------------------------------------------------------
@@ -1207,9 +1225,17 @@ fi
 # ("📣 = my posting packet") — a consistent marker, not a per-day siren.
 SUBJECT="📣 POST THIS — X + LinkedIn"
 [ "${#SENT_SLUGS[@]}" -gt 1 ] && SUBJECT="📣 POST THESE — ${#SENT_SLUGS[@]} articles"
+# The same marker and count with post dates in place of titles: what send_packet falls
+# back to when the provider refuses the titled subject.
+_subject_dates=$(printf '%s\n' "${SENT_DATES[@]}" | grep -v '^$' | sort -u || true)
+_subject_first=$(printf '%s\n' "$_subject_dates" | head -n 1)
+_subject_last=$(printf '%s\n' "$_subject_dates" | tail -n 1)
+SUBJECT_TITLE_FREE="$SUBJECT — ${_subject_first:-$(date +%F)}"
+[ -n "$_subject_last" ] && [ "$_subject_last" != "$_subject_first" ] \
+  && SUBJECT_TITLE_FREE="$SUBJECT_TITLE_FREE to $_subject_last"
 SUBJECT="$SUBJECT — $(printf '%s' "$SUBJECT_BITS" | cut -c1-80)"
 
-if send_packet "$TMP_HTML" "$SUBJECT"; then
+if send_packet "$TMP_HTML" "$SUBJECT" "$SUBJECT_TITLE_FREE"; then
   if [ "$DRY_RUN" -eq 0 ]; then
     log "Packet emailed (${#SENT_SLUGS[@]} post(s))"
     for _i in "${!SENT_SLUGS[@]}"; do
