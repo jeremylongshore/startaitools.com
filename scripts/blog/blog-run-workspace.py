@@ -448,6 +448,13 @@ def verify_diagnostics(manifest: dict) -> None:
     labels = {Path(name).stem for name in files if name != "diagnostics.lock"}
     if len(labels) > DIAGNOSTICS_MAX_LABELS:
         raise WorkspaceError("diagnostics exceed registered label count")
+    # Receipts are written while the producer holds its lease, before the seal, so they name
+    # the baseline the run was produced on. A run reconciled after a rejected push is rebased
+    # and its manifest baseline moves (rebase_onto_remote keeps the original as
+    # sealed_baseline_sha). Compare against that original, as read_quality_seal does for the
+    # seal; comparing against the moved baseline refused every reconcile of a run that had
+    # diagnostics (2026-12-02 to 2026-12-04, three lost days).
+    produced_on = manifest.get("sealed_baseline_sha") or manifest["baseline_sha"]
     for label in labels:
         receipt_path, output_path = directory / f"{label}.json", directory / f"{label}.stderr"
         if receipt_path.name not in files or output_path.name not in files:
@@ -455,8 +462,8 @@ def verify_diagnostics(manifest: dict) -> None:
         receipt = json.loads(receipt_path.read_text())
         if (not isinstance(receipt, dict)
                 or type(receipt.get("schema_version")) is not int or receipt["schema_version"] != 1
-                or any(receipt.get(key) != manifest[key]
-                       for key in ("date", "run_id", "baseline_sha"))
+                or any(receipt.get(key) != manifest[key] for key in ("date", "run_id"))
+                or receipt.get("baseline_sha") != produced_on
                 or receipt.get("label") != label or receipt.get("state") != "completed"
                 or type(receipt.get("exit_code")) is not int or receipt["exit_code"] != 0
                 or receipt.get("capture_failed") is not False
