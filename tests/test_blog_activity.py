@@ -114,6 +114,7 @@ PR_BODY='PRIVATE BODY MUST NOT LEAVE'
 BRANCH=fixture-branch
 TMP_HTML=fixture.html
 SUBJECT='PRIVATE SUBJECT MUST NOT LEAVE'
+SUBJECT_TITLE_FREE='PRIVATE FALLBACK SUBJECT MUST NOT LEAVE'
 EZEKIEL_EMAIL=synthetic@example.invalid
 PACKET_FAILURES=0
 PACKET_PLANE_CARD=0
@@ -363,6 +364,8 @@ blog_ops_post() {{ echo called >> status.calls; }}
         ("SMTP send failed: Invalid login", 1, "authentication"),
         ("SMTP send failed: ECONNREFUSED", 1, "connection_refused"),
         ("SMTP send failed: all recipients were rejected", 1, "recipient_rejected"),
+        ("SMTP send failed: Message failed: 550 Authenticated users are not allowed to send "
+         "bounce emails", 1, "provider_bounce_policy"),
         ("Cannot start sender", 127, "unclassified"),
         ("Sent-folder copy failed (mail WAS delivered)", 0, "SMTP accepted"),
     ],
@@ -380,6 +383,97 @@ node() { echo "$DIAGNOSTIC PRIVATE mail@example.invalid" >&2; return "$MAIL_RC";
     assert result.returncode == code
     assert classification in result.stderr
     assert "PRIVATE" not in result.stderr and "@" not in result.stderr
+
+
+# --- A post title in the subject must not be able to stop the packet (2026-11-25 outage) ---
+# The provider refused every sweep for ten days because the oldest unsent title began with
+# "Undelivered", which its bounce filter rejects in a SUBJECT. The same body went through
+# under a subject with no title.
+
+BOUNCE = ("SMTP send failed: Message failed: 550 Authenticated users are not allowed "
+          "to send bounce emails")
+TITLED = "POST THESE - 2 articles - Undelivered Alerts: Gate the Health Check"
+TITLE_FREE = "POST THESE - 2 articles - 2026-11-23 to 2026-11-24"
+
+
+def packet_sender(h, mailer, *, fallback=TITLE_FREE, dry_run=0):
+    """The real send_mail and send_packet, with `node` replaced by a recording mailer."""
+    prelude = f"""
+log() {{ echo "$*" >&2; }}
+PACKET_CC=""
+DRY_RUN={dry_run}
+node() {{
+  local subject="" previous=""
+  for argument in "$@"; do
+    [ "$previous" = "--subject" ] && subject="$argument"
+    previous="$argument"
+  done
+  printf '%s\\n' "$subject" >> subjects.txt
+  {mailer}
+}}
+"""
+    body = section("blog-posting-packet.sh", "send_mail() {", "\n# --- Main")
+    result = h.run(body + f"\nsend_packet fixture.html '{TITLED}' '{fallback}'", prelude)
+    record = h.path / "subjects.txt"
+    return result, record.read_text().splitlines() if record.exists() else []
+
+
+def test_packet_refused_as_a_bounce_is_resent_once_without_titles(h):
+    refuse_titles = f'case "$subject" in *Undelivered*) echo "{BOUNCE}" >&2; return 1 ;; esac'
+    result, subjects = packet_sender(h, refuse_titles)
+    assert result.returncode == 0, result.stderr
+    assert subjects == [TITLED, TITLE_FREE]
+    assert "class=provider_bounce_policy" in result.stderr
+    assert "retrying once with a title-free subject" in result.stderr
+
+
+def test_packet_refused_twice_as_a_bounce_fails_after_one_retry(h):
+    result, subjects = packet_sender(h, f'echo "{BOUNCE}" >&2; return 1')
+    assert result.returncode == 1
+    assert subjects == [TITLED, TITLE_FREE]          # one retry, never a loop
+    assert result.stderr.count("class=provider_bounce_policy") == 2
+
+
+@pytest.mark.parametrize(
+    "diagnostic",
+    ["SMTP send failed: Connection timed out", "SMTP send failed: Invalid login",
+     "Email PARTIALLY FAILED", "SMTP send failed: 550 some other policy"],
+)
+def test_other_mail_failures_are_not_resent_under_another_subject(h, diagnostic):
+    result, subjects = packet_sender(h, f'echo "{diagnostic}" >&2; return 1')
+    assert result.returncode == 1
+    assert subjects == [TITLED]
+    assert "retrying" not in result.stderr
+
+
+def test_packet_bounce_without_a_distinct_fallback_is_not_resent(h):
+    result, subjects = packet_sender(h, f'echo "{BOUNCE}" >&2; return 1', fallback=TITLED)
+    assert result.returncode == 1
+    assert subjects == [TITLED]
+
+
+def test_accepted_packet_is_sent_once_under_its_titled_subject(h):
+    result, subjects = packet_sender(h, "return 0")
+    assert result.returncode == 0, result.stderr
+    assert subjects == [TITLED]
+
+
+def test_title_free_subject_keeps_the_count_and_names_the_dates_not_the_titles(h):
+    body = section("blog-posting-packet.sh", 'SUBJECT="📣 POST THIS', "\nif send_packet")
+    result = h.run(
+        body + '\nprintf "%s\\n%s\\n" "$SUBJECT" "$SUBJECT_TITLE_FREE"',
+        "SENT_SLUGS=(a b c); SENT_DATES=(2026-11-24 2026-11-23 '');"
+        "SUBJECT_BITS='Undelivered Alerts: Gate the Health Check · Second Title'",
+    )
+    assert result.returncode == 0, result.stderr
+    titled, title_free = result.stdout.splitlines()
+    assert "Undelivered Alerts" in titled
+    assert title_free == "📣 POST THESE — 3 articles — 2026-11-23 to 2026-11-24"
+    single = h.run(
+        body + '\nprintf "%s\\n" "$SUBJECT_TITLE_FREE"',
+        "SENT_SLUGS=(a); SENT_DATES=(2026-11-23); SUBJECT_BITS='Undelivered Alerts'",
+    )
+    assert single.stdout.strip() == "📣 POST THIS — X + LinkedIn — 2026-11-23"
 
 
 @pytest.mark.parametrize("body", [daily(), packet(), rollup(), recommendation()])
