@@ -1,3 +1,14 @@
+# Release v1.38.12
+
+**Release Date**: 2026-12-05
+
+## Changes since v1.38.11
+
+- chore: release v1.38.12 [skip ci] (219e5876)
+- post(2026-12-03): CLAUDE.md Ablation: Measure LLM Judge Noise Before Pruning (Tier 2) (55ff4609)
+
+---
+
 # Release v1.38.11
 
 **Release Date**: 2026-12-05
