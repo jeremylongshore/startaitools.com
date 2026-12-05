@@ -1,3 +1,14 @@
+# Release v1.38.8
+
+**Release Date**: 2026-12-05
+
+## Changes since v1.38.7
+
+- chore: release v1.38.8 [skip ci] (ccbb1216)
+- post(2026-12-01): Size CI Workers From cgroup cpu.max, Capped at 4 (Tier 2) (20fa3e0b)
+
+---
+
 # Release v1.38.7
 
 **Release Date**: 2026-12-05
