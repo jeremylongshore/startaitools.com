@@ -654,3 +654,58 @@ def test_live_capture_watchdog_expiry_records_nonzero_outcome(repository):
     assert receipt["watchdog_or_signal_failure"] is True
     assert "diagnostic label=expired completed" in Path(run["log_file"]).read_text()
     assert "diagnostic capture incomplete" in action(run, "validate", success=False)
+
+
+# --- A stranded run that has diagnostics must still reconcile after the remote moves ---
+# 2026-12-02: the 2026-12-01 post was sealed and committed, a release commit reached master
+# first, and every later run refused because the rebase moved the manifest baseline away from
+# the one the diagnostic receipts name.
+
+def _stranded_run_with_diagnostics(run, tmp_path):
+    import test_blog_publication_state as state
+
+    captured = diagnostic_child({**run, "manifest": str(run["manifest"]),
+                                 "run_id": "offline-delivery-run"})
+    assert captured.returncode == 0, captured.stderr
+    assert state.seal(run)["outcome"] == "sealed"
+    state.git(run["root"], "add", state.POST, state.contract.DECISIONS)
+    state.git(run["root"], "commit", "-m", "post: sealed, committed, never pushed")
+    state._bot_moves_remote(run, tmp_path)
+    return state
+
+
+def test_stranded_run_with_diagnostics_reconciles_after_the_remote_moves(run, tmp_path):
+    state = _stranded_run_with_diagnostics(run, tmp_path)
+    before = json.loads(run["manifest"].read_text())
+    receipt = json.loads((Path(before["diagnostics_dir"]) / "apply-patterns.json").read_text())
+    assert receipt["baseline_sha"] == before["baseline_sha"]
+    manifest = state.workspace.reconcile(run["manifest"])
+    assert manifest["status"] == "published"
+    assert manifest["baseline_sha"] != before["baseline_sha"]          # the baseline moved
+    assert manifest["sealed_baseline_sha"] == before["baseline_sha"]   # the original is kept
+    state.git(run["root"], "fetch", "origin")
+    assert state.git(run["root"], "cat-file", "-e", f"origin/master:{state.POST}") == ""
+    assert state.git(run["root"], "cat-file", "-e", "origin/master:release.txt") == ""
+    # The receipts were not rewritten to make this pass, and the run still validates.
+    after = json.loads((Path(manifest["diagnostics_dir"]) / "apply-patterns.json").read_text())
+    assert after == receipt
+    assert state.workspace.validate(manifest, committed=True)["post"] == state.POST
+
+
+@pytest.mark.parametrize("claimed", ["moved-remote", "unrelated"])
+def test_receipt_from_another_baseline_still_blocks_the_reconcile(run, tmp_path, claimed):
+    """Only the baseline the run was produced on is accepted, not the one it was moved to."""
+    state = _stranded_run_with_diagnostics(run, tmp_path)
+    stranded = state.git(run["root"], "rev-parse", "HEAD")
+    manifest = json.loads(run["manifest"].read_text())
+    state.git(run["root"], "fetch", "origin")
+    foreign = (state.git(run["root"], "rev-parse", "origin/master").strip()
+               if claimed == "moved-remote" else "0" * 40)
+    path = Path(manifest["diagnostics_dir"]) / "apply-patterns.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), "baseline_sha": foreign}))
+    with pytest.raises(state.workspace.WorkspaceError, match="diagnostic capture incomplete"):
+        state.workspace.reconcile(run["manifest"])
+    assert state.git(run["root"], "rev-parse", "HEAD") == stranded
+    assert json.loads(run["manifest"].read_text())["status"] != "published"
+    with pytest.raises(subprocess.CalledProcessError):
+        state.git(run["root"], "cat-file", "-e", f"origin/master:{state.POST}")
