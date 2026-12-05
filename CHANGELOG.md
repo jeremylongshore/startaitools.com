@@ -1,3 +1,14 @@
+# Release v1.38.7
+
+**Release Date**: 2026-12-05
+
+## Changes since v1.38.6
+
+- chore: release v1.38.7 [skip ci] (93f58a8f)
+- fix(blog): accept diagnostic receipts from the run's original baseline after a rebase (#201) (25cd7a57)
+
+---
+
 # Release v1.38.6
 
 **Release Date**: 2026-12-02
