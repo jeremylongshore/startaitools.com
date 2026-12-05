@@ -1,3 +1,14 @@
+# Release v1.38.13
+
+**Release Date**: 2026-12-05
+
+## Changes since v1.38.12
+
+- chore: release v1.38.13 [skip ci] (18c238b4)
+- assets(2026-12-03): social image and cards for prune-agent-instructions-judge-noise-margin (28788906)
+
+---
+
 # Release v1.38.12
 
 **Release Date**: 2026-12-05
