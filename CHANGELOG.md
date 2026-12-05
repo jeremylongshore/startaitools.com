@@ -1,3 +1,14 @@
+# Release v1.38.11
+
+**Release Date**: 2026-12-05
+
+## Changes since v1.38.10
+
+- chore: release v1.38.11 [skip ci] (e988a12b)
+- assets(2026-12-04): social image and cards for perfect-eval-score-measured-the-cases (53bffe5a)
+
+---
+
 # Release v1.38.10
 
 **Release Date**: 2026-12-05
