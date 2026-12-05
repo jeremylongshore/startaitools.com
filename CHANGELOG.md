@@ -1,3 +1,14 @@
+# Release v1.38.10
+
+**Release Date**: 2026-12-05
+
+## Changes since v1.38.9
+
+- chore: release v1.38.10 [skip ci] (7ef40b34)
+- post(2026-12-04): Release Gate Benchmark: Perfect Scores Hid a False Block (Tier 2) (ecf55f8c)
+
+---
+
 # Release v1.38.9
 
 **Release Date**: 2026-12-05
