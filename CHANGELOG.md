@@ -1,3 +1,14 @@
+# Release v1.38.14
+
+**Release Date**: 2026-12-06
+
+## Changes since v1.38.13
+
+- chore: release v1.38.14 [skip ci] (7fc87750)
+- post(2026-12-05): Create the GitHub Release Before npm publish (Tier 1) (79eea57c)
+
+---
+
 # Release v1.38.13
 
 **Release Date**: 2026-12-05
