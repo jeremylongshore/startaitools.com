@@ -1,3 +1,14 @@
+# Release v1.38.15
+
+**Release Date**: 2026-12-06
+
+## Changes since v1.38.14
+
+- chore: release v1.38.15 [skip ci] (4ee9a02a)
+- assets(2026-12-05): social image and cards for create-github-release-before-npm-publish (8db1b3eb)
+
+---
+
 # Release v1.38.14
 
 **Release Date**: 2026-12-06
