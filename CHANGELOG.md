@@ -1,3 +1,14 @@
+# Release v1.38.18
+
+**Release Date**: 2026-12-07
+
+## Changes since v1.38.17
+
+- chore: release v1.38.18 [skip ci] (4d85d19b)
+- assets(2026-12-06): social image and cards for normalize-undefined-before-hashing-audit-events (e3a908ab)
+
+---
+
 # Release v1.38.17
 
 **Release Date**: 2026-12-07
