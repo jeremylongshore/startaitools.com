@@ -1,3 +1,14 @@
+# Release v1.38.17
+
+**Release Date**: 2026-12-07
+
+## Changes since v1.38.16
+
+- chore: release v1.38.17 [skip ci] (236b6767)
+- post(2026-12-06): Canonical JSON Throws on undefined: Normalize Before Hashing (Tier 2) (7dc75a57)
+
+---
+
 # Release v1.38.16
 
 **Release Date**: 2026-12-06
