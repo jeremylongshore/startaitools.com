@@ -1,3 +1,14 @@
+# Release v1.38.19
+
+**Release Date**: 2026-12-08
+
+## Changes since v1.38.18
+
+- chore: release v1.38.19 [skip ci] (3f98fbf6)
+- post(2026-12-07): One Capture Entry Point for Every Agent Host (Tier 2) (11b49d98)
+
+---
+
 # Release v1.38.18
 
 **Release Date**: 2026-12-07
