@@ -1,3 +1,14 @@
+# Release v1.38.20
+
+**Release Date**: 2026-12-08
+
+## Changes since v1.38.19
+
+- chore: release v1.38.20 [skip ci] (7a31ca88)
+- assets(2026-12-07): social image and cards for one-capture-entry-point-every-agent-host (e7b35816)
+
+---
+
 # Release v1.38.19
 
 **Release Date**: 2026-12-08
