@@ -1,3 +1,14 @@
+# Release v1.38.22
+
+**Release Date**: 2026-12-09
+
+## Changes since v1.38.21
+
+- chore: release v1.38.22 [skip ci] (2b43728b)
+- assets(2026-12-08): social image and cards for graph-id-migration-collides-with-archived-mail (fbcce42f)
+
+---
+
 # Release v1.38.21
 
 **Release Date**: 2026-12-09
