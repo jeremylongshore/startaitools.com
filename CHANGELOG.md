@@ -1,3 +1,14 @@
+# Release v1.38.21
+
+**Release Date**: 2026-12-09
+
+## Changes since v1.38.20
+
+- chore: release v1.38.21 [skip ci] (a37ff426)
+- post(2026-12-08): Microsoft Graph Id Migration Collides With Archived Mail (Tier 1) (d478abeb)
+
+---
+
 # Release v1.38.20
 
 **Release Date**: 2026-12-08
