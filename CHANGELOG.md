@@ -1,3 +1,14 @@
+# Release v1.38.23
+
+**Release Date**: 2026-12-10
+
+## Changes since v1.38.22
+
+- chore: release v1.38.23 [skip ci] (c759f968)
+- post(2026-12-09): grep -q Under pipefail: Reports Not Found, Exit 141 (Tier 2) (b72ea2dc)
+
+---
+
 # Release v1.38.22
 
 **Release Date**: 2026-12-09
