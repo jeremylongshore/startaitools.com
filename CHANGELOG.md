@@ -1,3 +1,14 @@
+# Release v1.38.24
+
+**Release Date**: 2026-12-10
+
+## Changes since v1.38.23
+
+- chore: release v1.38.24 [skip ci] (072576e5)
+- assets(2026-12-09): social image and cards for grep-q-pipefail-sigpipe-breaks-shell-assertions (58b61106)
+
+---
+
 # Release v1.38.23
 
 **Release Date**: 2026-12-10
