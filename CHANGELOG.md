@@ -1,3 +1,14 @@
+# Release v1.38.25
+
+**Release Date**: 2026-12-11
+
+## Changes since v1.38.24
+
+- chore: release v1.38.25 [skip ci] (cab7c2ac)
+- post(2026-12-10): Lazy Regex Slow on Minified Files: Add a Substring Guard (Tier 1) (59a2a4e9)
+
+---
+
 # Release v1.38.24
 
 **Release Date**: 2026-12-10
