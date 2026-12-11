@@ -1,3 +1,14 @@
+# Release v1.38.26
+
+**Release Date**: 2026-12-11
+
+## Changes since v1.38.25
+
+- chore: release v1.38.26 [skip ci] (abdee62e)
+- assets(2026-12-10): social image and cards for lazy-regex-quadratic-minified-bundles-substring-guard (077fe0f0)
+
+---
+
 # Release v1.38.25
 
 **Release Date**: 2026-12-11
