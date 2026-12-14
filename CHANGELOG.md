@@ -1,3 +1,14 @@
+# Release v1.38.32
+
+**Release Date**: 2026-12-14
+
+## Changes since v1.38.31
+
+- chore: release v1.38.32 [skip ci] (d06e1aee)
+- post(2026-12-11): LLM Judge Eval Alert Threshold: Set It at Your Sample Size (Tier 1) (00b3700f)
+
+---
+
 # Release v1.38.31
 
 **Release Date**: 2026-12-14
