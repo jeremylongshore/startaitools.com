@@ -1,3 +1,14 @@
+# Release v1.38.28
+
+**Release Date**: 2026-12-14
+
+## Changes since v1.38.27
+
+- chore: release v1.38.28 [skip ci] (34a6bc79)
+- post(2026-12-13): Hybrid Search Health Check: Count Pending Embeddings (Tier 2) (2c21f128)
+
+---
+
 # Release v1.38.27
 
 **Release Date**: 2026-12-13
