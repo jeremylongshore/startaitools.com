@@ -1,3 +1,14 @@
+# Release v1.38.31
+
+**Release Date**: 2026-12-14
+
+## Changes since v1.38.30
+
+- chore: release v1.38.31 [skip ci] (8c9216c4)
+- assets(2026-12-12): social image and cards for pre-push-test-selection-git-gaps-full-suite (981776fe)
+
+---
+
 # Release v1.38.30
 
 **Release Date**: 2026-12-14
