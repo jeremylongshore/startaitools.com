@@ -1,3 +1,14 @@
+# Release v1.38.30
+
+**Release Date**: 2026-12-14
+
+## Changes since v1.38.29
+
+- chore: release v1.38.30 [skip ci] (9bd3d1f5)
+- post(2026-12-12): Make Pre-Push Test Selection Fail Closed: Four Git Gaps (Tier 2) (d4d00be1)
+
+---
+
 # Release v1.38.29
 
 **Release Date**: 2026-12-14
