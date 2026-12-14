@@ -1,3 +1,14 @@
+# Release v1.38.33
+
+**Release Date**: 2026-12-14
+
+## Changes since v1.38.32
+
+- chore: release v1.38.33 [skip ci] (812dcbf9)
+- assets(2026-12-11): social image and cards for llm-judge-eval-alert-floor-sample-size-standard-error (8dbc2965)
+
+---
+
 # Release v1.38.32
 
 **Release Date**: 2026-12-14
