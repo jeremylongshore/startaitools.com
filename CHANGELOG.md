@@ -1,3 +1,14 @@
+# Release v1.38.29
+
+**Release Date**: 2026-12-14
+
+## Changes since v1.38.28
+
+- chore: release v1.38.29 [skip ci] (10049c78)
+- assets(2026-12-13): social image and cards for hybrid-search-frozen-embedding-index-coverage-gate (3f62097d)
+
+---
+
 # Release v1.38.28
 
 **Release Date**: 2026-12-14
