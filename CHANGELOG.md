@@ -1,3 +1,14 @@
+# Release v1.38.34
+
+**Release Date**: 2026-12-15
+
+## Changes since v1.38.33
+
+- chore: release v1.38.34 [skip ci] (51a22615)
+- post(2026-12-14): Verify a Vendor Binary Runs at Docker Build Time (Exit 127) (Tier 1) (79b59d84)
+
+---
+
 # Release v1.38.33
 
 **Release Date**: 2026-12-14
