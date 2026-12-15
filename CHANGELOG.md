@@ -1,3 +1,14 @@
+# Release v1.38.35
+
+**Release Date**: 2026-12-15
+
+## Changes since v1.38.34
+
+- chore: release v1.38.35 [skip ci] (110c189e)
+- assets(2026-12-14): social image and cards for docker-vendor-binary-exit-127-build-time-round-trip (ca7b7c69)
+
+---
+
 # Release v1.38.34
 
 **Release Date**: 2026-12-15
