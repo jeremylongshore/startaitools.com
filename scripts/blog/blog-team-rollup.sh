@@ -183,6 +183,8 @@ All text and angle strings must be plain, nonempty, at most a thousand character
 The headline numbers are the FILTERED tier; raw is context. Never call a filtered figure the total audience or verified humans: removing suspected automation does not establish human identity. Describe observed differences without inventing causes or claiming that filtering proves why traffic changed. Metric definitions follow ${DICTIONARY_STAMP}. Sessions are not people, clicks are attempts not outcomes, and platform-native readers are outside Umami. Do not query Umami for traffic, UTM or referral numbers and do not compute your own. The same site registry drives both reports:
 ${ESTATE_SITES}
 
+The evidence catalog also carries tonsofskills.com UTM campaign keys (.../campaign/tos-advent-2026/total and .../source/...). When the Tons of Skills advent posts drove arrivals, you may reference them in a referrals or actions item; never state which post is better than another, only what the verified evidence labels show.
+
 For referrals, 'unavailable' means the query failed: never treat it as zero. 'untagged — unmeasurable' means links carry no tags yet: never print a 0 for it or recommend action on its reach. Reference the existing evidence keys; never invent a zero or state what native-platform reach must be.
 
 The ledger ${LEDGER_FILE} records packet delivery, not proof of publication. Missing replies do not prove missed posts. Rows marked assumed_posted have no destination receipt: report such rows only as unverified. Never count unconfirmed rows as a backlog or work owed. Only an authenticated destination URL and timestamp prove posting. Zero arrivals are not evidence that nobody posted.

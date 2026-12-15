@@ -95,7 +95,28 @@ def catalog(data):
                         value = f"{head} filtered sessions; {count(raw):,} raw sessions"
                     key = f"{row['domain']}/{period}/referral/{ref['surface']}/{kind}"
                     result[key] = f"{prefix}: {value}."
+    for row in sites:
+        for period, camps in row.get("campaigns", {}).items():
+            if period not in ("week", "prior_week"):
+                continue
+            for camp in camps:
+                base = f"{row['domain']}/{period}/campaign/{camp['campaign']}"
+                prefix = f"{row['domain']}; {period.replace('_', ' ')}; utm campaign {camp['campaign']}"
+                if camp["status"] == "not_started":
+                    result[f"{base}/total"] = f"{prefix}; tagged arrivals: untagged - unmeasurable."
+                elif camp["status"] != "ok":
+                    result[f"{base}/total"] = f"{prefix}; tagged arrivals: unavailable (query failed; not zero)."
+                else:
+                    result[f"{base}/total"] = f"{prefix}; tagged arrivals: {campaign_value(camp['total'])}."
+                    for source, counts in camp["by_source"].items():
+                        result[f"{base}/source/{source}"] = (
+                            f"{prefix}; utm_source {source}; tagged arrivals: {campaign_value(counts)}.")
     return result
+
+
+def campaign_value(counts):
+    head = "unavailable" if counts["filtered"] is None else f"{count(counts['filtered']):,}"
+    return f"{head} filtered sessions; {count(counts['raw']):,} raw sessions"
 
 
 # A site needs this many filtered sessions in both weeks before it can be named
@@ -178,6 +199,7 @@ def summary(data):
                 _, d, w, p = mover
                 lines.append(f"{label}: {escape(d)}, {change(w, p)} ({p:,} to {w:,}).")
         html += "<p>" + " ".join(lines) + "</p>"
+    html += campaign_summary(data)
     rows = sorted(((r, pairs[r["domain"]]) for r in data["sites"]
                    if pairs[r["domain"]] and max(pairs[r["domain"]]) >= TABLE_FLOOR),
                   key=lambda item: -item[1][0])
@@ -197,6 +219,38 @@ def summary(data):
         html += (f'</table><p style="{MUTED}">Sessions have suspected automation removed. '
                  f"Sites under {TABLE_FLOOR} sessions in both weeks are only in Full details. "
                  "*Pages and referrers count all recorded traffic, automation included.</p>")
+    return html
+
+
+def campaign_summary(data):
+    """One code-computed line per tracked UTM campaign: which posts and surfaces drove arrivals."""
+    html = ""
+    for row in data["sites"]:
+        for camp in (row.get("campaigns") or {}).get("week", []):
+            name = escape(camp["campaign"])
+            if camp["status"] == "not_started":
+                html += (f"<p><b>{escape(row['domain'])} campaign {name}:</b> its links were first tagged "
+                         f"on {escape(camp['since'])}, after this window, so arrivals are untagged and "
+                         "unmeasurable this week (not zero). The first tracked week reports next Monday.</p>")
+                continue
+            if camp["status"] != "ok":
+                html += (f"<p><b>{escape(row['domain'])} campaign {name}:</b> the arrivals query failed this "
+                         "week, so the figure is unavailable (not zero).</p>")
+                continue
+            def figure(counts):
+                if counts["filtered"] is None:
+                    return f"{count(counts['raw']):,} raw"
+                return f"{count(counts['filtered']):,}"
+            parts = ", ".join(f"{escape(src)} {figure(c)}" for src, c in
+                              sorted(camp["by_source"].items(), key=lambda kv: -(kv[1]["filtered"] or kv[1]["raw"])))
+            top = sorted(camp["posts"], key=lambda p: -(p["filtered"] if p["filtered"] is not None else p["raw"]))[:3]
+            tops = "; ".join(f"door {p['door']} {escape(p['label'])} ({figure(p)})" if p["door"] is not None
+                             else f"{escape(p['content'])} ({figure(p)})" for p in top if (p["filtered"] or p["raw"]))
+            html += (f"<p><b>{escape(row['domain'])} campaign {name}:</b> {figure(camp['total'])} sessions "
+                     "arrived through tagged posts, with suspected automation removed"
+                     + (f". By source: {parts}" if parts else "")
+                     + (f". Top posts: {tops}" if tops else "")
+                     + ".</p>")
     return html
 
 
