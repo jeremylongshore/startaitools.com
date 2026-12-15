@@ -210,15 +210,19 @@ def test_live_or_unreachable_nomination_is_accepted(status):
 
 
 def campaign_site(status="ok"):
-    ok = {"campaign": "tos-advent-2026", "site": "tonsofskills.com", "since": "2026-12-14", "status": "ok",
+    ok = {"campaign": "tos-advent-2026", "site": "tonsofskills.com", "since": "2026-12-14",
+          "status": "ok",
           "total": {"raw": 9, "filtered": 6},
           "by_source": {"linkedin": {"raw": 2, "filtered": 1}, "x": {"raw": 7, "filtered": 5}},
-          "posts": [{"source": "x", "content": "door15-jl", "door": 15, "label": "@jeremylongshore on X",
+          "posts": [
+            {"source": "x", "content": "door15-jl", "door": 15,
+             "label": "@jeremylongshore on X",
                      "raw": 4, "filtered": 3},
                     {"source": "linkedin", "content": "door15-li-personal", "door": 15,
                      "label": "LinkedIn (personal)", "raw": 2, "filtered": 1}]}
-    camp = ok if status == "ok" else {"campaign": "tos-advent-2026", "site": "tonsofskills.com",
-                                      "since": "2026-12-14", "status": status}
+    camp = ok if status == "ok" else {
+        "campaign": "tos-advent-2026", "site": "tonsofskills.com",
+        "since": "2026-12-14", "status": status}
     base = site("tonsofskills.com", 200, 180)
     base["campaigns"] = {"week": [camp], "prior_week": [dict(camp, status="not_started")]}
     return base
@@ -231,16 +235,18 @@ def advent_metrics(status="ok"):
 
 def test_campaign_evidence_keys_label_total_and_source():
     evidence = narrative.catalog(advent_metrics())
-    total = evidence["tonsofskills.com/week/campaign/tos-advent-2026/total"]
+    key = "tonsofskills.com/{}/campaign/tos-advent-2026"
+    total = evidence[key.format("week") + "/total"]
     assert "tagged arrivals: 6 filtered sessions; 9 raw sessions" in total
     assert "utm_source x; tagged arrivals: 5 filtered sessions; 7 raw sessions" in \
-        evidence["tonsofskills.com/week/campaign/tos-advent-2026/source/x"]
-    assert "untagged - unmeasurable" in evidence["tonsofskills.com/prior_week/campaign/tos-advent-2026/total"]
+        evidence[key.format("week") + "/source/x"]
+    assert "untagged - unmeasurable" in evidence[key.format("prior_week") + "/total"]
 
 
 def test_unavailable_and_not_started_campaigns_are_never_zero():
     evidence = narrative.catalog(advent_metrics("unavailable"))
-    assert "unavailable (query failed; not zero)" in evidence["tonsofskills.com/week/campaign/tos-advent-2026/total"]
+    total = evidence["tonsofskills.com/week/campaign/tos-advent-2026/total"]
+    assert "unavailable (query failed; not zero)" in total
     html = narrative.summary(advent_metrics("not_started"))
     assert "untagged and unmeasurable this week (not zero)" in html
     assert "arrived through tagged posts" not in html
