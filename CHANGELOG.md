@@ -1,3 +1,14 @@
+# Release v1.38.39
+
+**Release Date**: 2026-12-17
+
+## Changes since v1.38.38
+
+- chore: release v1.38.39 [skip ci] (d25f9d8d)
+- assets(2026-12-15): social image and cards for lbo-circular-reference-beginning-balance-interest (58ce5f44)
+
+---
+
 # Release v1.38.38
 
 **Release Date**: 2026-12-17
