@@ -1,3 +1,14 @@
+# Release v1.38.37
+
+**Release Date**: 2026-12-17
+
+## Changes since v1.38.36
+
+- chore: release v1.38.37 [skip ci] (55f04a0f)
+- assets(2026-12-16): social image and cards for claude-code-allowedtools-needs-dontask-headless-agents (232d5848)
+
+---
+
 # Release v1.38.36
 
 **Release Date**: 2026-12-17
