@@ -4,7 +4,8 @@
 # Usage: ./post-to-hashnode.sh <post.md> [--draft]
 #
 # Requires: HASHNODE_PAT and HASHNODE_PUBLICATION_ID environment variables
-# Sets originalArticleURL (canonical) to startaitools.com
+# Resolves manual originalArticleURL through Hugo and checks the live page.
+# CANONICAL_OVERRIDE supplies the queue or partner canonical directly.
 # Two-step: createDraft → publishDraft
 
 set -euo pipefail
@@ -39,8 +40,7 @@ header=$(crosspost_markdown_section header "$input")
 title=$(crosspost_field title "$header")
 tags_raw=$(crosspost_tags "$header")
 
-slug=$(basename "$input" .md)
-canonical_url="${CANONICAL_OVERRIDE:-https://startaitools.com/posts/${slug}/}"
+canonical_url=$(crosspost_canonical "$input" "$title")
 
 # Remove the canonical site's inline structured data from the syndicated body.
 body=$(crosspost_markdown_section body "$input" | python3 "$script_dir/strip-script-blocks.py")
