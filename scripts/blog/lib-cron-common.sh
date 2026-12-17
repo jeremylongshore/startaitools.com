@@ -216,18 +216,21 @@ count_consecutive_failed_runs() {
 # another slug"). A rejected push with the remote unmoved is treated as transient
 # (GitHub returned "Internal Server Error" on 2026-11-04) and retried after a
 # backoff. Env: BLOG_POST_PUSH_ATTEMPTS (3), BLOG_POST_PUSH_BACKOFF_SECS (20).
-# Return: 0 pushed, 1 failed after attempts (the commit is still local).
+# Return: 0 pushed, 1 failed. POST_PUSH_ATTEMPTS_USED counts actual Git pushes.
 # ─────────────────────────────────────────────────────────────────────────────
 push_post_with_retry() {
   local branch="$1" log_file="$2" helper="$3" manifest="$4"
   local attempts="${5:-${BLOG_POST_PUSH_ATTEMPTS:-3}}" i rc
+  POST_PUSH_ATTEMPTS_USED=0
   for ((i = 1; i <= attempts; i++)); do
+    POST_PUSH_ATTEMPTS_USED=$i
     if git push origin "HEAD:refs/heads/$branch" >> "$log_file" 2>&1; then
       [ "$i" -gt 1 ] && _log "$log_file" "post push succeeded on attempt $i"
       return 0
+    else
+      rc=$?
     fi
-    rc=$?
-    _log "$log_file" "post push attempt $i/$attempts rejected (git exit $rc)"
+    _log "$log_file" "post push attempt $POST_PUSH_ATTEMPTS_USED/$attempts rejected (git exit $rc)"
     [ "$i" -lt "$attempts" ] || break
     if git fetch origin "$branch" >> "$log_file" 2>&1 \
         && ! git merge-base --is-ancestor "origin/$branch" HEAD; then
