@@ -1,3 +1,14 @@
+# Release v1.38.36
+
+**Release Date**: 2026-12-17
+
+## Changes since v1.38.35
+
+- chore: release v1.38.36 [skip ci] (6b54ff4f)
+- post(2026-12-16): Claude Code --allowedTools Needs dontAsk in Headless Runs (Tier 2) (8202d316)
+
+---
+
 # Release v1.38.35
 
 **Release Date**: 2026-12-15
