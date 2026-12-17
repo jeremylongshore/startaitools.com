@@ -1,3 +1,14 @@
+# Release v1.38.38
+
+**Release Date**: 2026-12-17
+
+## Changes since v1.38.37
+
+- chore: release v1.38.38 [skip ci] (3b46b528)
+- post(2026-12-15): LBO Circular Reference in Excel: Beginning Balance Interest (Tier 1) (3c787b7d)
+
+---
+
 # Release v1.38.37
 
 **Release Date**: 2026-12-17
