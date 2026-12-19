@@ -1,3 +1,14 @@
+# Release v1.38.41
+
+**Release Date**: 2026-12-19
+
+## Changes since v1.38.40
+
+- chore: release v1.38.41 [skip ci] (53ec6c1b)
+- assets(2026-12-18): social image and cards for fail-closed-search-empty-result-negative-check (2a14d25b)
+
+---
+
 # Release v1.38.40
 
 **Release Date**: 2026-12-19
