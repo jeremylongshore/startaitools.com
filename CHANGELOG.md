@@ -1,3 +1,14 @@
+# Release v1.38.43
+
+**Release Date**: 2026-12-19
+
+## Changes since v1.38.42
+
+- chore: release v1.38.43 [skip ci] (6a12ae0e)
+- assets(2026-12-17): social image and cards for off-host-backup-check-mount-type-mountinfo (28e7962e)
+
+---
+
 # Release v1.38.42
 
 **Release Date**: 2026-12-19
