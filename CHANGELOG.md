@@ -1,3 +1,14 @@
+# Release v1.38.40
+
+**Release Date**: 2026-12-19
+
+## Changes since v1.38.39
+
+- chore: release v1.38.40 [skip ci] (2afd8083)
+- post(2026-12-18): Fail-Closed Multi-Tenant Search Makes Negative Checks Pass (Tier 2) (4859a89f)
+
+---
+
 # Release v1.38.39
 
 **Release Date**: 2026-12-17
