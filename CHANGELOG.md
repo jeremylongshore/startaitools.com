@@ -1,3 +1,14 @@
+# Release v1.38.42
+
+**Release Date**: 2026-12-19
+
+## Changes since v1.38.41
+
+- chore: release v1.38.42 [skip ci] (f6c1b11a)
+- post(2026-12-17): Off-Host Backup Check: Mount Type from /proc/self/mountinfo (Tier 1) (b32cf5a3)
+
+---
+
 # Release v1.38.41
 
 **Release Date**: 2026-12-19
