@@ -1,3 +1,14 @@
+# Release v1.38.44
+
+**Release Date**: 2026-12-20
+
+## Changes since v1.38.43
+
+- chore: release v1.38.44 [skip ci] (cc0c7ea3)
+- post(2026-12-19): Measure RAG Citation Precision Apart From Link Resolution (Tier 2) (7a903aa6)
+
+---
+
 # Release v1.38.43
 
 **Release Date**: 2026-12-19
