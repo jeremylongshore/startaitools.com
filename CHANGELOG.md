@@ -1,3 +1,14 @@
+# Release v1.38.45
+
+**Release Date**: 2026-12-20
+
+## Changes since v1.38.44
+
+- chore: release v1.38.45 [skip ci] (babd9287)
+- assets(2026-12-19): social image and cards for rag-citation-precision-not-resolution (3c4c6c0a)
+
+---
+
 # Release v1.38.44
 
 **Release Date**: 2026-12-20
