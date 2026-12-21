@@ -65,5 +65,9 @@
 </div>
 
 {{- /* Main JS — defers all interactive behavior */ -}}
+{{ if eq .RelPermalink "/contact/" }}
+  {{ $posts := where .Site.RegularPages "Section" "posts" }}
+  <meta name="published-posts" content="{{ range $posts }}{{ path.Base .RelPermalink }} {{ end }}">
+{{ end }}
 {{ $main := slice (resources.Get "js/main.js") (resources.Get "js/measure.js") | resources.Concat "js/main.bundle.js" | minify | fingerprint }}
 <script src="{{ $main.RelPermalink }}" defer></script>

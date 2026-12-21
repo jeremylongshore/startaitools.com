@@ -226,3 +226,28 @@ def test_same_host_preview_link_is_not_outbound(node):
 def test_mailto_is_email_click(node):
     got = _js(node, "m.eventForHref('mailto:jeremy@intentsolutions.io', 'startaitools.com')")
     assert got == {"name": "email_click", "data": {}}
+
+
+def test_article_origin_requires_matching_campaign_and_known_channel():
+    main = (REPO / "assets/js/main.js").read_text()
+    fn = main[main.index("function articleOrigin"):main.index("  var cta = document.querySelector")]
+    subprocess.run(["node", "-e", fn + """
+      const assert = require('node:assert/strict');
+      for (const source of ['linkedin','x','medium','substack','devto','hashnode']) {
+        const ctx = articleOrigin('post-one','?utm_campaign=post-one&utm_source=' + source);
+        assert.equal(ctx.utm_source, source);
+        assert.equal(ctx.artifact_slug, 'post-one');
+      }
+      assert.equal(articleOrigin('post-one','?utm_campaign=other&utm_source=x').utm_source,
+                   undefined);
+      assert.equal(articleOrigin('post-one','?utm_campaign=post-one&utm_source=bad').utm_source,
+                   undefined);
+      assert.equal(articleOrigin('not/a/slug',''), null);
+    """], check=True)
+
+
+def test_contact_catalog_contains_real_post_slugs(public_dir):
+    contact = (public_dir / "contact/index.html").read_text()
+    assert "published-posts" in contact and ".RelPermalink" not in contact
+    assert any(p.name in contact for p in (public_dir / "posts").iterdir() if p.is_dir()
+               and len(p.name) > 10)
