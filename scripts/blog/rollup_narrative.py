@@ -145,7 +145,9 @@ def summary(data):
     trip = (data.get("automation_rule") or {}).get("tripwire")
     suspect = {r["domain"] for r in data["sites"] if rule_check(r, trip)}
     html = "<h3>The week in one look</h3>"
-    if any(pairs[r["domain"]] is None for r in members):
+    if (set(cohort["domains"]) != {r["domain"] for r in members}
+            or any(not r.get("filtered", {}).get("week") or "unavailable" in r["filtered"]["week"]
+                   for r in members)):
         html += ("<p>The filtered total for the fixed cohort is unavailable this week "
                  "(not zero); see Full details.</p>")
     else:
@@ -158,18 +160,24 @@ def summary(data):
                 "different share of its traffic than last week, so its filtered figure is "
                 "suspect and is left out of the headline (see the table and Full details).")
             members = [r for r in members if r["domain"] not in suspect]
-        week = sum(pairs[r["domain"]][0] for r in members)
-        prior = sum(pairs[r["domain"]][1] for r in members)
+        week = sum(count(r["filtered"]["week"]["visitors"]) for r in members)
+        views = sum(count(r["filtered"]["week"]["pageviews"]) for r in members)
+        comparable = all(pairs[r["domain"]] is not None for r in members)
         name = escape(cohort.get("name", "fixed cohort"))
         others = "the other site" if len(members) == 1 else f"the other {len(members)} sites"
         scope = f"{others} in the {name}" if flagged else f"the {name}"
         if members:
-            lines.append(f"<b>{week:,} sessions</b> across {scope} after removing suspected "
-                         f"automation, {change(week, prior)} from {prior:,} the week before.")
+            headline = f"<b>{week:,} sessions</b> across {scope} after filtering suspected bots"
+            if comparable:
+                prior = sum(pairs[r["domain"]][1] for r in members)
+                headline += f", {change(week, prior)} from {prior:,} the week before."
+            else:
+                headline += ". Prior week baseline unavailable."
+            lines.append(f"{headline} Filtered pageviews totaled {views:,}.")
         if week:
-            lead = max(members, key=lambda r: pairs[r["domain"]][0])
-            share = pairs[lead["domain"]][0] / week * 100
-            lines.append(f"{escape(lead['domain'])} carried {share:.0f}% of them.")
+            lead = max(members, key=lambda r: r["filtered"]["week"]["visitors"])
+            share = lead["filtered"]["week"]["visitors"] / week * 100
+            lines.append(f"{escape(lead['domain'])} carried {share:.0f}% of sessions.")
         movers = sorted(((pair[0] - pair[1]) / pair[1], d, *pair) for d, pair in pairs.items()
                         if pair and min(pair) >= MOVER_FLOOR and d not in suspect)
         for label, mover in (("Biggest rise", movers[-1] if movers else None),

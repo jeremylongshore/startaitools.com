@@ -133,7 +133,7 @@ def cohort_metrics():
 def test_summary_headline_is_computed_from_filtered_cohort():
     html = narrative.summary(cohort_metrics())
     assert "920 sessions" in html and "down 16.4% from 1,100" in html
-    assert "big.example carried 87% of them." in html
+    assert "big.example carried 87% of sessions." in html
     assert "Biggest rise: mid.example, up 20.0% (100 to 120)." in html
     assert "Biggest fall: big.example, down 20.0% (1,000 to 800)." in html
     assert "/posts/a/" in html
@@ -207,3 +207,12 @@ def test_nominated_post_that_does_not_exist_refuses(status):
 def test_live_or_unreachable_nomination_is_accepted(status):
     html = narrative.render(draft(), narrative.catalog(metrics()), url_status=lambda url: status)
     assert "/posts/2026-example/" in html
+
+
+def test_missing_prior_preserves_current_cohort_without_change():
+    data = cohort_metrics()
+    data["sites"][0]["filtered"]["prior_week"] = {"unavailable": "ValueError"}
+    html = narrative.summary(data)
+    assert "920 sessions" in html and "pageviews totaled 920" in html
+    assert "Prior week baseline unavailable" in html
+    assert "unavailable this week" not in html and "the week before" not in html

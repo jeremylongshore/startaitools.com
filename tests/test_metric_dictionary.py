@@ -154,7 +154,7 @@ def test_header_stamps_versions_flags_unavailable_and_shows_reset_once(tmp_path,
     assert f"metric dictionary v{data['version']}" in html
     assert f"v{hdr.REPORT_VERSION}" in html and "traffic filter 2026-10-26.v3" in html
     assert "[2026-09-28, 2026-10-05)" in html
-    assert "Filtered tier unavailable for: a.example.com" in html
+    assert "Filtered tier unavailable for: a.example.com (prior week)" in html
     assert "untagged (unmeasurable): 1" in html
     assert "Baseline reset" in html and "never summed with site sessions" in html
     assert "Filter mismatch" not in html
@@ -174,3 +174,12 @@ def test_render_cli_writes_header(tmp_path, capsys):
     assert rc == 0
     assert "Report version" in out.read_text()
     assert "native panel unavailable" in capsys.readouterr().out
+
+
+def test_referral_coverage_uses_collector_flags():
+    rows = [{"surface": name, "tagged": False, "status": "ok"}
+            for name in ("devto", "hashnode")]
+    rows.append({"surface": "x", "tagged": True, "status": "unavailable"})
+    cov = hdr.coverage({"sites": [{"referrals": {"week": rows}}]})
+    assert cov["referral_untagged"] == 2
+    assert cov["referral_unavailable"] == 1

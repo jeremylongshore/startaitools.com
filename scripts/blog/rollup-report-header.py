@@ -54,7 +54,7 @@ def _fmt(value: object) -> str:
 def coverage(metrics: dict) -> dict:
     sites = metrics.get("sites") or []
     filtered_missing = sorted(
-        s.get("domain", "?")
+        f"{s.get('domain', '?')} ({period.replace('_', ' ')})"
         for s in sites
         for period in ("week", "prior_week")
         if not isinstance((s.get("filtered") or {}).get(period), dict)
@@ -64,10 +64,9 @@ def coverage(metrics: dict) -> dict:
     referral_untagged = 0
     for s in sites:
         for row in (s.get("referrals") or {}).get("week") or []:
-            text = json.dumps(row)
-            if "unavailable" in text:
+            if row.get("status") == "unavailable":
                 referral_unavailable += 1
-            if "untagged" in text:
+            if row.get("tagged") is False or row.get("tagged") == "untagged — unmeasurable":
                 referral_untagged += 1
     return {
         "sites": len(sites),
