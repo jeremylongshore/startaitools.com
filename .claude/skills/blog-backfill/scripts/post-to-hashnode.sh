@@ -44,6 +44,10 @@ canonical_url="${CANONICAL_OVERRIDE:-https://startaitools.com/posts/${slug}/}"
 
 # Remove the canonical site's inline structured data from the syndicated body.
 body=$(crosspost_markdown_section body "$input" | python3 "$script_dir/strip-script-blocks.py")
+reader_link=$(crosspost_reader_link "$canonical_url" hashnode)
+if [[ -n "$reader_link" ]]; then
+  body+=$'\n\n'"$reader_link"
+fi
 
 # Build tags array for Hashnode GraphQL
 tags_gql="[]"

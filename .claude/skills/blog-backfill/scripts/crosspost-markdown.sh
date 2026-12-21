@@ -20,3 +20,12 @@ crosspost_field() {
 crosspost_tags() {
   sed -nE 's/^tags[[:space:]]*[:=][[:space:]]*\[(.*)\][[:space:]]*$/\1/p' <<<"$1" | head -1
 }
+
+# Keep provider canonical fields clean. Only add a reader link for our own post URL.
+crosspost_reader_link() {
+  local url="$1" platform="$2"
+  if [[ "$url" =~ ^https://startaitools\.com/posts/([a-z0-9][a-z0-9_-]*)/$ ]]; then
+    printf '[Original article on Start AI Tools](%s?utm_source=%s&utm_medium=syndication&utm_campaign=%s&utm_content=%s)' \
+      "$url" "$platform" "${BASH_REMATCH[1]}" "$platform"
+  fi
+}

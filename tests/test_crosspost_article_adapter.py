@@ -17,6 +17,11 @@ RECEIPT = {
     "canonical_url": CANONICAL,
     "published_at": "2026-11-30T11:30:17Z",
 }
+def reader_link(source):
+    return (f"\n\n[Original article on Start AI Tools]({CANONICAL}?utm_source={source}"
+            f"&utm_medium=syndication&utm_campaign=fixture&utm_content={source})")
+
+
 BODY = 'Body\n---\n+++\ndescription: "Body example"\ntags: ["bodyexample"]\nFinal line'
 
 
@@ -58,7 +63,7 @@ def test_devto_accepts_matching_public_receipt_and_preserves_article_body(adapte
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == DEV_URL
     article = payload["article"]
-    assert article["body_markdown"] == BODY
+    assert article["body_markdown"] == BODY + reader_link("devto")
     assert article["published"] is True
     assert article["canonical_url"] == CANONICAL
     assert article["description"] == ""
@@ -93,7 +98,7 @@ def test_hashnode_draft_preserves_body_and_uses_header_tags_only(adapter):
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == "draft-id"
     article = payload["variables"]["input"]
-    assert article["contentMarkdown"] == BODY
+    assert article["contentMarkdown"] == BODY + reader_link("hashnode")
     assert article["tags"] == []
 
 

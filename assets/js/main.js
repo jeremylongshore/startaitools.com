@@ -199,10 +199,10 @@
   }
   /* Server-acknowledged outcomes for Umami (see measure.js for meanings).
      Fired only on a 2xx from forms-api; never on a click or a failure. */
-  function trackAccepted(name, source) {
+  function trackAccepted(name, source, origin) {
     try {
       if (window.umami && typeof window.umami.track === 'function') {
-        window.umami.track(name, { form: source });
+        window.umami.track(name, origin ? { form: source, origin: origin } : { form: source });
       }
     } catch (e) {}
   }
@@ -256,7 +256,48 @@
     el.textContent = msg;
     el.className = el.className.replace(/\b(ok|err)\b/g, '').trim() + (kind ? ' ' + kind : '');
   }
+  // Use the published slug, never arbitrary campaign text, for article attribution.
+  function articleOrigin(slug, search) {
+    if (!slug || !/^[a-z0-9][a-z0-9_-]{0,99}$/.test(slug)) return null;
+    var params = new URLSearchParams(search);
+    var source = params.get('utm_source');
+    var context = { v: 1, source_site: 'startaitools.com', artifact_type: 'post', artifact_slug: slug };
+    if (params.get('utm_campaign') === slug &&
+        ['linkedin', 'x', 'medium', 'substack', 'devto', 'hashnode'].includes(source)) {
+      context.utm_source = source;
+      if (slug.length <= 80) context.utm_campaign = slug;
+      var medium = params.get('utm_medium');
+      if (['social', 'syndication'].includes(medium)) context.utm_medium = medium;
+    }
+    return context;
+  }
+
+  var cta = document.querySelector('[data-origin-post]');
+  var context = cta && articleOrigin(cta.dataset.originPost, window.location.search);
+  if (context) {
+    var params = new URLSearchParams({ src: 'sat', art: 'post', slug: context.artifact_slug });
+    ['utm_source', 'utm_medium', 'utm_campaign'].forEach(function (key) {
+      if (context[key]) params.set(key, context[key]);
+    });
+    cta.querySelectorAll('a[href]').forEach(function (link) {
+      var target = new URL(link.href);
+      if (target.hostname === 'intentsolutions.io' ||
+          (target.origin === location.origin && target.pathname === '/contact/')) {
+        params.forEach(function (value, key) { target.searchParams.set(key, value); });
+        link.href = target.href;
+      }
+    });
+  } else if (location.pathname === '/contact/') {
+    var query = new URLSearchParams(location.search);
+    var published = document.querySelector('meta[name="published-posts"]');
+    if (query.get('src') === 'sat' && query.get('art') === 'post' &&
+        published && published.content.split(' ').includes(query.get('slug'))) {
+      context = articleOrigin(query.get('slug'), location.search);
+    }
+  }
+
   function postContact(payload, btn, statusEl, busyLabel, okLabel) {
+    if (context) payload.context = context;
     flashButton(btn, busyLabel, true, 0);
     setStatus(statusEl, '', '');
     return fetch('/api/forms/contact', {
@@ -265,7 +306,8 @@
       body: JSON.stringify(payload)
     }).then(function (r) {
       if (r.ok) {
-        trackAccepted('contact_accepted', payload.source);
+        trackAccepted('contact_accepted', payload.source,
+          context && (context.utm_source || 'unattributed') + ':' + context.artifact_slug);
         flashButton(btn, okLabel, true, 0);
         setStatus(statusEl, "Got it. I'll reply, usually the same day.", 'ok');
         return true;
