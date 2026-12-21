@@ -1,3 +1,14 @@
+# Release v1.38.48
+
+**Release Date**: 2026-12-21
+
+## Changes since v1.38.47
+
+- chore: release v1.38.48 [skip ci] (18332fd7)
+- assets(2026-12-20): social image and cards for dolt-push-writes-task-database-into-git-refs (1cd1b3ab)
+
+---
+
 # Release v1.38.47
 
 **Release Date**: 2026-12-21
