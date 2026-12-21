@@ -1,3 +1,14 @@
+# Release v1.38.47
+
+**Release Date**: 2026-12-21
+
+## Changes since v1.38.46
+
+- chore: release v1.38.47 [skip ci] (e1ea2d52)
+- post(2026-12-20): Dolt Push Writes Your Task Database Into Git Refs (Tier 1) (62fb7c58)
+
+---
+
 # Release v1.38.46
 
 **Release Date**: 2026-12-20
