@@ -1,3 +1,14 @@
+# Release v1.38.49
+
+**Release Date**: 2026-12-21
+
+## Changes since v1.38.48
+
+- chore: release v1.38.49 [skip ci] (2a767e77)
+- fix(rollup): preserve current totals and count untagged referral rows (#206) (ec9c2f07)
+
+---
+
 # Release v1.38.48
 
 **Release Date**: 2026-12-21
