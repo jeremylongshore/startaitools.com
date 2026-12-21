@@ -1,3 +1,14 @@
+# Release v1.38.50
+
+**Release Date**: 2026-12-21
+
+## Changes since v1.38.49
+
+- chore: release v1.38.50 [skip ci] (e636e27c)
+- fix(attribution): carry published article and channel through contact forms (#207) (c94eb040)
+
+---
+
 # Release v1.38.49
 
 **Release Date**: 2026-12-21
