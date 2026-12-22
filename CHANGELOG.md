@@ -1,3 +1,14 @@
+# Release v1.39.0
+
+**Release Date**: 2026-12-22
+
+## Changes since v1.38.50
+
+- chore: release v1.39.0 [skip ci] (a6b7efc5)
+- feat(report): lead Monday with measured outcomes and preserve article attribution (#208) (bd67aec3)
+
+---
+
 # Release v1.38.50
 
 **Release Date**: 2026-12-21
