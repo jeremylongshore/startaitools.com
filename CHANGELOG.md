@@ -1,3 +1,14 @@
+# Release v1.39.2
+
+**Release Date**: 2026-12-22
+
+## Changes since v1.39.1
+
+- chore: release v1.39.2 [skip ci] (d769e2b4)
+- assets(2026-12-21): social image and cards for smtp-phase-not-reply-code-decides-if-you-can-retry (38f2901e)
+
+---
+
 # Release v1.39.1
 
 **Release Date**: 2026-12-22
