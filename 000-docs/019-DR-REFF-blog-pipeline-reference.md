@@ -97,7 +97,12 @@ Read-only IMAP pass over receipts from the **configured internal sender list** (
 
 ### `scripts/blog/blog-team-rollup.sh`
 
-Weekly growth rollup to the whole team (`TEAM_EMAILS` in `intent-mail/.env`) — portfolio analytics + syndication UTM breakdown + an evergreen re-share nomination + "amplify these" asks. Unattended generation uses the SOPS-backed MiniMax Claude toolchain; `ROLLUP_DRY_RUN=1 ROLLUP_DATE=YYYY-MM-DD` generates reviewable HTML without ledger mutation or mail. Replaces the daily 5-CC firehose. (Added 2026-07-05, WS2b; authentication corrected 2026-09-16.) Metric values now render from verified references; the generator supplies structured qualitative suggestions, and unsupported numeric prose refuses delivery.
+Monday at 08:00 in Etc/GMT+6, the primary master checkout emails `TEAM_EMAILS` from the existing recipient configuration. Use `ROLLUP_DRY_RUN=1 ROLLUP_DATE=YYYY-MM-DD ROLLUP_LOG_DIR=/private/path bash scripts/blog/blog-team-rollup.sh` with a private directory and exclusive Monday boundary for a no-send replay. The current collector supplies business outcomes. `decision_report.py` renders those inputs directly, with a checked evidence catalog and full site reconciliation. The older validated model path supports rollback to a collector without outcomes.
+
+Read the dictionary for units and exclusions. Count top pages by purpose only. Services, contact and assessment are commercial. Skills, evaluations and developer tools are developer activity. Lessons and posts are educational. Other corporate and blog routes are mixed. Unmapped paths remain unknown. Top pages overlap.
+
+A tagged acquisition needs the published article slug to match the full campaign before the form stores the first 80 characters alongside the full slug. Never join on the prefix. Allow only a channel's own placement variants. Same-tab navigation may retain context. An explicit new article or a fresh external acquisition clears stale tags, even on the same article. A missing referrer without fresh tags is ambiguous. Context removal and session expiry end attribution. A campaign tag cannot prove a publication or an individual re-share. Dev.to coverage starts December 22, 2026. The first complete Monday window starts December 28. Hashnode remains paused.
+
 
 ### `scripts/blog/blog-monthly-calibrate.sh [YYYY-MM]`
 

@@ -33,7 +33,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPORT_NAME = "weekly growth rollup"
-REPORT_VERSION = "2.0.0"  # 2.0.0: first version stamped against metric dictionary 1.x
+REPORT_VERSION = "2.1.0"  # Add commercial outcomes and partial attribution.
 NATIVE_DELTA_DAYS = 7
 
 _spec = importlib.util.spec_from_file_location("metric_dictionary", HERE / "metric_dictionary.py")
@@ -216,11 +216,10 @@ def render(metrics: dict, data: dict, report_day: date, native: dict, show_reset
     if show_reset:
         h.append(
             "<p style=\"margin:0 0 6px;background:#fff7e6;padding:6px\"><b>Baseline reset "
-            f"(shown once):</b> from this report the numbers follow metric dictionary "
-            f"v{escape(data['version'])} and filter {escape(dict_rule)}. Rollups sent before this "
-            "one used earlier filter versions and unpaired comparisons, so their figures are not "
-            "comparable with these. A comparison whose prior window predates verified collection, "
-            "or whose site set or cohort changed, now reads n/a instead of a percentage. Dev.to "
+            "policy (shown once)</b> · "
+            f"Dictionary v{escape(data['version'])} uses filter {escape(dict_rule)}. "
+            "The commercial metrics added in 2.1 leave traffic classification unchanged. "
+            "Only compare like populations with complete coverage and matching rules. Dev.to "
             "numbers are reported in their own panel and units below and are never summed with "
             "site sessions.</p>"
         )
