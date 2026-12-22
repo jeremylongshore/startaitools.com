@@ -8,16 +8,8 @@
 # It reuses the same engine + recipient source as the growth flywheel:
 #   - engine:     the /web-analytics skill (direct Umami REST, all sites in the installed estate registry)
 #   - recipients: TEAM_EMAILS in intent-mail/.env (shared with blog-team-digest)
-# and AUGMENTS the base brief with three growth-specific sections:
-#   - a narration of the DETERMINISTIC referral-arrivals table that
-#     weekly_metrics.py computes (Layer B contract, intent-os 226g section 10);
-#     the model never queries, computes or zero-fills UTM numbers itself
-#   - one evergreen re-share nomination (a proven older post to re-post fresh)
-#   - "amplify these" asks for the week
-#
-# The LLM supplies structured qualitative suggestions; code binds all metric references
-# and renders the HTML before this wrapper emails it to the team
-# deterministically (the skill's own --email path is jeremy-only). Fail-loud:
+# Outcome-capable collectors render decisions without a model. Retain the
+# validated narrative for older installed collectors during rollback. On error,
 # an abnormal exit alerts Buzz sys-automation + emails Jeremy (ntfy retired 2026-06-13).
 
 set -uo pipefail
@@ -169,6 +161,16 @@ fi
 # The agent may write its draft, but changing its read inputs must never change the report.
 REPORT_INPUT_DIGEST=$(sha256sum "$METRICS_JSON" "$METRIC_REFS" "$DASHBOARD_HTML" "$HEADER_HTML") || exit 1
 
+# The current contract already contains all decision inputs. Do not pass
+# commercial data to a text provider. Keep the existing delivery gates below.
+if python3 -c 'import json,sys; sys.exit("outcomes" not in json.load(open(sys.argv[1])))' "$METRICS_JSON"; then
+  STATUS=""
+  log "Rendering the weekly decisions from commercial aggregates"
+  if ! python3 "$(dirname "${BASH_SOURCE[0]}")/decision_report.py" \
+      "$METRICS_JSON" "$HEADER_HTML" "$DASHBOARD_HTML" "$OUTPUT_HTML" >> "$LOG" 2>&1; then
+    STATUS="FAILED (decision report)"
+  fi
+else
 PROMPT="Report date: ${TODAY}. Write a WEEKLY GROWTH ROLLUP narrative as strict JSON (no markdown fences, no HTML) to ${OUTPUT_DRAFT} using the Write tool.
 Read ${METRIC_REFS}: it maps allowed evidence keys to complete verified measurements. Read ${METRICS_JSON} for context, including sites[].referrals. The deterministic dashboard already contains every registry site and the complete numeric tables. Never create another totals table.
 
@@ -301,6 +303,8 @@ if [ -z "$STATUS" ] && [ -s "$OUTPUT_HTML" ]; then
   } > "$COMBINED_HTML"
   mv -f "$COMBINED_HTML" "$OUTPUT_HTML"
 fi
+
+fi  # current or legacy renderer
 
 # Success gate: the report file must exist and be non-trivial.
 if [ -z "$STATUS" ] && [ -s "$OUTPUT_HTML" ] && [ "$(wc -c < "$OUTPUT_HTML")" -gt 400 ] && \

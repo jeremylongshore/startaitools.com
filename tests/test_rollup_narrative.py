@@ -216,3 +216,22 @@ def test_missing_prior_preserves_current_cohort_without_change():
     assert "920 sessions" in html and "pageviews totaled 920" in html
     assert "Prior week baseline unavailable" in html
     assert "unavailable this week" not in html and "the week before" not in html
+
+
+def test_quick_table_preserves_single_sided_measurements():
+    for key, wanted in (("week", "1,000"), ("prior_week", "800")):
+        data = cohort_metrics()
+        data["sites"][0]["filtered"][key] = {"unavailable": "ValueError"}
+        row = next(r for r in narrative.summary(data).split("<tr>")[2:]
+                   if "big.example" in r).split("</tr>")[0]
+        assert "big.example" in row and wanted in row and row.count("unavailable") == 2
+    assert "zero baseline" in narrative.change(12, 0)
+
+
+def test_duplicate_or_missing_member_cannot_change_the_population():
+    data = cohort_metrics()
+    data["sites"].pop(1)
+    assert "unavailable this week" in narrative.summary(data)
+    data["sites"].append(data["sites"][0])
+    with pytest.raises(ValueError):
+        narrative.summary(data)

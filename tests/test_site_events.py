@@ -243,6 +243,24 @@ def test_article_origin_requires_matching_campaign_and_known_channel():
       assert.equal(articleOrigin('post-one','?utm_campaign=post-one&utm_source=bad').utm_source,
                    undefined);
       assert.equal(articleOrigin('not/a/slug',''), null);
+      const post = 'scaling-ai-batch-processing-' +
+                   'enhancing-235-plugins-with-vertex-ai-gemini-on-the-free-tier';
+      for (const length of [79,80,81,88,100,101]) {
+        const slug = length === 88 ? post : 'a'.repeat(length);
+        for (const [src, slot] of [['x','x'],['x','x_article'],['linkedin','li_company'],
+          ['linkedin','li_personal'],['devto','devto'],['hashnode','hashnode'],
+          ['medium','medium'],['substack','substack']]) {
+          const ctx = articleOrigin(slug, '?utm_source='+src+'&utm_campaign='+slug
+            +'&utm_content='+slot);
+          if (length > 100) { assert.equal(ctx, null); continue; }
+          assert.equal(ctx.artifact_slug, slug);
+          assert.equal(ctx.utm_campaign, slug.slice(0,80));
+          assert.equal(ctx.utm_source, src);
+          assert.equal(ctx.utm_content, slot);
+        }
+      }
+      assert.equal(articleOrigin('a','?utm_source=x&utm_campaign=a&utm_content=li_personal').utm_content,
+                   undefined);
     """], check=True)
 
 

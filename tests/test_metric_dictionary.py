@@ -183,3 +183,15 @@ def test_referral_coverage_uses_collector_flags():
     cov = hdr.coverage({"sites": [{"referrals": {"week": rows}}]})
     assert cov["referral_untagged"] == 2
     assert cov["referral_unavailable"] == 1
+
+
+def test_business_observations_have_provenance_and_limits(data):
+    assert data["version"] == "2.1.0"
+    for key in ("assessment_completed", "assessment_submitted", "contact_submitted",
+                "contact_accepted", "bookings", "unattributed", "opportunities", "qualified",
+                "event_sources", "signed", "pipeline", "revenue", "funnel_conversion"):
+        metric = data["metrics"][key]
+        for field in ("source", "deduplication", "coverage", "attribution"):
+            assert metric[field]
+    assert "PROPOSAL" in data["metrics"]["qualified"]["numerator"]
+    assert "horizon" in data["metrics"]["funnel_conversion"]["eligibility"]

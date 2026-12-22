@@ -108,7 +108,7 @@ MUTED = "color:#5b6b82;font-size:12px"
 
 def change(now, before):
     if before == 0:
-        return "new" if now else "no change"
+        return "n/a (zero baseline)"
     pct = (now - before) / before * 100
     return f"{'up' if pct > 0 else 'down'} {abs(pct):.1f}%" if round(pct, 1) else "flat"
 
@@ -142,6 +142,8 @@ def summary(data):
     cohort = data["fixed_cohort"]
     members = [r for r in data["sites"] if r["domain"] in cohort["domains"]]
     pairs = {r["domain"]: filtered_pair(r) for r in data["sites"]}
+    if len(pairs) != len(data["sites"]) or len(set(cohort["domains"])) != len(cohort["domains"]):
+        raise ValueError("duplicate population")
     trip = (data.get("automation_rule") or {}).get("tripwire")
     suspect = {r["domain"] for r in data["sites"] if rule_check(r, trip)}
     html = "<h3>The week in one look</h3>"
@@ -154,6 +156,11 @@ def summary(data):
         lines = []
         flagged = [r for r in members if r["domain"] in suspect]
         if flagged:
+            current = [r["filtered"]["week"] for r in members]
+            full = sum(count(v["visitors"]) for v in current)
+            full_views = sum(count(v["pageviews"]) for v in current)
+            lines.append(f"All {len(current)} sites including flagged traffic, filtered: "
+                         f"{full:,} sessions and {full_views:,} pageviews.")
             # A suspect member would dominate the headline; report the rest and say why.
             lines.append("<b>Rule check needed for " + ", ".join(
                 escape(r["domain"]) for r in flagged) + "</b>: the bot filter removed a very "
@@ -170,10 +177,14 @@ def summary(data):
             headline = f"<b>{week:,} sessions</b> across {scope} after filtering suspected bots"
             if comparable:
                 prior = sum(pairs[r["domain"]][1] for r in members)
+                prior_views = sum(count(r["filtered"]["prior_week"]["pageviews"])
+                                  for r in members)
                 headline += f", {change(week, prior)} from {prior:,} the week before."
             else:
                 headline += ". Prior week baseline unavailable."
-            lines.append(f"{headline} Filtered pageviews totaled {views:,}.")
+            comparison = (f" ({change(views, prior_views)} from {prior_views:,})"
+                          if comparable else "")
+            lines.append(f"{headline} Filtered pageviews totaled {views:,}{comparison}.")
         if week:
             lead = max(members, key=lambda r: r["filtered"]["week"]["visitors"])
             share = lead["filtered"]["week"]["visitors"] / week * 100
@@ -186,9 +197,16 @@ def summary(data):
                 _, d, w, p = mover
                 lines.append(f"{label}: {escape(d)}, {change(w, p)} ({p:,} to {w:,}).")
         html += "<p>" + " ".join(lines) + "</p>"
-    rows = sorted(((r, pairs[r["domain"]]) for r in data["sites"]
-                   if pairs[r["domain"]] and max(pairs[r["domain"]]) >= TABLE_FLOOR),
-                  key=lambda item: -item[1][0])
+    rows = []
+    for row in data["sites"]:
+        def observed(key, row=row):
+            tier = row.get("filtered", {}).get(key)
+            return count(tier["visitors"]) if tier and "unavailable" not in tier else None
+
+        values = observed("week"), observed("prior_week")
+        if None in values or max(values) >= TABLE_FLOOR:
+            rows.append((row, values))
+    rows.sort(key=lambda item: -(item[1][0] or 0))
     if rows:
         cell = 'style="padding:4px 8px;border-bottom:1px solid #e3e8ef;text-align:left"'
         head = ("Site", "Sessions", "Last week", "Change", "Top page after home*", "Top referrer*")
@@ -198,8 +216,10 @@ def summary(data):
             pages = [p["x"] for p in row.get("top_pages") or [] if p["x"] != "/"]
             refs = [r["x"] for r in row.get("top_referrers") or []]
             html += "<tr>" + "".join(f"<td {cell}>{v}</td>" for v in (
-                escape(row["domain"]), f"{week:,}", f"{prior:,}",
-                change(week, prior) + (" (rule check needed)" if row["domain"] in suspect else ""),
+                escape(row["domain"]), f"{week:,}" if week is not None else "unavailable",
+                f"{prior:,}" if prior is not None else "unavailable",
+                ("unavailable" if None in (week, prior) else change(week, prior))
+                + (" (rule check needed)" if row["domain"] in suspect else ""),
                 escape(str(pages[0])) if pages else "none",
                 escape(str(refs[0])) if refs else "none")) + "</tr>"
         html += (f'</table><p style="{MUTED}">Sessions have suspected automation removed. '

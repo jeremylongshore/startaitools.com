@@ -265,7 +265,13 @@
     if (params.get('utm_campaign') === slug &&
         ['linkedin', 'x', 'medium', 'substack', 'devto', 'hashnode'].includes(source)) {
       context.utm_source = source;
-      if (slug.length <= 80) context.utm_campaign = slug;
+      // The forms contract bounds campaign at 80. The full published slug is
+      // authoritative. Keep it intact on links so the receiver can verify it.
+      context.utm_campaign = slug.slice(0, 80);
+      var placement = params.get('utm_content');
+      var allowed = source === 'linkedin' ? ['li_personal', 'li_company'] :
+        source === 'x' ? ['x', 'x_article'] : [source];
+      if (allowed.includes(placement)) context.utm_content = placement;
       var medium = params.get('utm_medium');
       if (['social', 'syndication'].includes(medium)) context.utm_medium = medium;
     }
@@ -276,9 +282,10 @@
   var context = cta && articleOrigin(cta.dataset.originPost, window.location.search);
   if (context) {
     var params = new URLSearchParams({ src: 'sat', art: 'post', slug: context.artifact_slug });
-    ['utm_source', 'utm_medium', 'utm_campaign'].forEach(function (key) {
+    ['utm_source', 'utm_medium', 'utm_content'].forEach(function (key) {
       if (context[key]) params.set(key, context[key]);
     });
+    if (context.utm_campaign) params.set('utm_campaign', context.artifact_slug);
     cta.querySelectorAll('a[href]').forEach(function (link) {
       var target = new URL(link.href);
       if (target.hostname === 'intentsolutions.io' ||
@@ -297,6 +304,7 @@
   }
 
   function postContact(payload, btn, statusEl, busyLabel, okLabel) {
+    if (btn.disabled) return Promise.resolve(false);
     if (context) payload.context = context;
     flashButton(btn, busyLabel, true, 0);
     setStatus(statusEl, '', '');
@@ -306,8 +314,11 @@
       body: JSON.stringify(payload)
     }).then(function (r) {
       if (r.ok) {
-        trackAccepted('contact_accepted', payload.source,
-          context && (context.utm_source || 'unattributed') + ':' + context.artifact_slug);
+        if (!payload.website) {
+          var origin = context && (context.utm_source || 'unattributed') + ':' + context.artifact_slug;
+          if (origin && context.utm_content) origin += ':' + context.utm_content;
+          trackAccepted('contact_accepted', payload.source, origin);
+        }
         flashButton(btn, okLabel, true, 0);
         setStatus(statusEl, "Got it. I'll reply, usually the same day.", 'ok');
         return true;
