@@ -1,3 +1,14 @@
+# Release v1.39.1
+
+**Release Date**: 2026-12-22
+
+## Changes since v1.39.0
+
+- chore: release v1.39.1 [skip ci] (250aaad4)
+- post(2026-12-21): SMTP 4xx After the Body Is Sent: Duplicate Email Risk (Tier 2) (3f0559c8)
+
+---
+
 # Release v1.39.0
 
 **Release Date**: 2026-12-22
