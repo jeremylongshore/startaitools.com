@@ -1,3 +1,14 @@
+# Release v1.39.4
+
+**Release Date**: 2026-12-23
+
+## Changes since v1.39.3
+
+- chore: release v1.39.4 [skip ci] (9f9904a3)
+- assets(2026-12-22): social image and cards for your-release-job-built-the-wrong-tag (56d58301)
+
+---
+
 # Release v1.39.3
 
 **Release Date**: 2026-12-23
