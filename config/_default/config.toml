@@ -16,6 +16,16 @@ blog = "/:slug/"
 posts = "/posts/:slug/"
 monthly-recaps = "/monthly-recaps/:slug/"
 
+# llms.txt (llmstxt.org): generated at build time from layouts/index.llms.txt
+[outputFormats.LLMS]
+mediaType = "text/plain"
+baseName = "llms"
+isPlainText = true
+notAlternative = true
+
+[outputs]
+home = ["HTML", "RSS", "LLMS"]
+
 [taxonomies]
 tag = "tags"
 category = "categories"
