@@ -1,3 +1,14 @@
+# Release v1.40.0
+
+**Release Date**: 2026-12-23
+
+## Changes since v1.39.4
+
+- chore: release v1.40.0 [skip ci] (5b24a2f2)
+- feat(seo): publish /llms.txt generated at build time (#209) (6be953c0)
+
+---
+
 # Release v1.39.4
 
 **Release Date**: 2026-12-23
