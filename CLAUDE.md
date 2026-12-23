@@ -123,6 +123,7 @@ content/
 
 layouts/                      # Overrides of the archie theme. The site's whole look lives here, not in the theme
 ├── index.html, 404.html
+├── index.llms.txt            # Build-time /llms.txt (llmstxt.org), output format LLMS in config.toml: summary, sections, newest 50 posts
 ├── _default/{single,list}.html
 ├── features/{single,list}.html
 └── partials/                 # head (CSS/JS bundle, Umami tag), header, footer (subscribe form), schema (JSON-LD), social-meta, post-card, contact-cta, claude-partner-badge

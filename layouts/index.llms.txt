@@ -1,0 +1,39 @@
+# {{ site.Params.title }}
+
+> Start AI Tools is the implementation journal of Intent Solutions, an applied AI engineering company. It publishes operator-grade write-ups on shipping AI, DevOps and production systems: what was built, what failed, what the evidence showed and what changed next. Intent Solutions is model-agnostic and describes itself as an applied AI engineering company focused on reliable, measurable production work.
+
+Content types: field notes (a bounded decision, failure or repair close to the day it happened), technical deep-dives (architecture, constraints, tests and operational tradeoffs), case studies, features (long reads and multi-chapter series), monthly recaps (retrospectives) and research articles. Each entry carries a publication date, and posts link to repositories, pull requests, tests and runbooks where those can be shared.
+
+## Start here
+
+- [Home]({{ "/" | absURL }}): What the publication is and how it connects to Intent Solutions.
+- [Posts (full archive)]({{ "/posts/" | absURL }}): Every post in reverse chronological order.
+- [About]({{ "/about/" | absURL }}): What Start AI Tools publishes and how the record is kept.
+- [How the work connects]({{ "/deployment-thesis/" | absURL }}): The relationship between engineering, Labs, Evals, Demos, Learn, reusable tools and products.
+
+## Sections
+
+- [Features]({{ "/features/" | absURL }}): Long reads from work that shipped, denser than the daily posts.
+- [Monthly recaps]({{ "/monthly-recaps/" | absURL }}): Monthly retrospectives with velocity metrics, wins, lessons and what shipped.
+- [Research]({{ "/research/" | absURL }}): Technical papers and in-depth studies on AI development and systems architecture.
+- [Projects]({{ "/projects/" | absURL }}): Recent and active projects, with links to the source repositories and live sites.
+- [Contact]({{ "/contact/" | absURL }}): Consulting, open source, partnerships and client engagements.
+
+## Recent posts
+
+{{ range first 50 (where site.RegularPages "Section" "posts") -}}
+{{- $desc := "" -}}
+{{- with .Description -}}
+{{- $desc = . -}}
+{{- else -}}
+{{- $desc = .Summary | plainify | truncate 160 -}}
+{{- end -}}
+{{- $desc = $desc | replaceRE `\s+` " " | strings.TrimSpace -}}
+- [{{ .Title | replaceRE `[\[\]]` "" }}]({{ .Permalink }}) ({{ .Date.Format "2006-01-02" }}){{ with $desc }}: {{ . }}{{ end }}
+{{ end }}
+## Optional
+
+- [RSS feed]({{ "/index.xml" | absURL }}): Latest posts in RSS format.
+- [Sitemap]({{ "/sitemap.xml" | absURL }}): Every page on the site.
+- [Intent Solutions](https://intentsolutions.io/): The company behind this publication.
+- [Intent Solutions llms.txt](https://intentsolutions.io/llms.txt): The company site, summarized for language models.
