@@ -1,3 +1,14 @@
+# Release v1.39.3
+
+**Release Date**: 2026-12-23
+
+## Changes since v1.39.2
+
+- chore: release v1.39.3 [skip ci] (105e9a77)
+- post(2026-12-22): goreleaser Built a Release Candidate, Not the Stable Tag (Tier 1) (dc6ab9de)
+
+---
+
 # Release v1.39.2
 
 **Release Date**: 2026-12-22
