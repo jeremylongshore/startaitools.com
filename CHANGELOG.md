@@ -1,3 +1,14 @@
+# Release v1.40.1
+
+**Release Date**: 2026-12-24
+
+## Changes since v1.40.0
+
+- chore: release v1.40.1 [skip ci] (336d4157)
+- post(2026-12-23): npm MODULE_NOT_FOUND After Install? Test the Packed Tarball (Tier 1) (bc39c1a1)
+
+---
+
 # Release v1.40.0
 
 **Release Date**: 2026-12-23
