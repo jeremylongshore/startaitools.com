@@ -1,3 +1,14 @@
+# Release v1.40.2
+
+**Release Date**: 2026-12-24
+
+## Changes since v1.40.1
+
+- chore: release v1.40.2 [skip ci] (2d2e6f04)
+- assets(2026-12-23): social image and cards for npm-files-allowlist-module-not-found-test-tarball (b0febec8)
+
+---
+
 # Release v1.40.1
 
 **Release Date**: 2026-12-24
