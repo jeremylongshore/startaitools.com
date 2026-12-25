@@ -1,3 +1,14 @@
+# Release v1.40.4
+
+**Release Date**: 2026-12-25
+
+## Changes since v1.40.3
+
+- chore: release v1.40.4 [skip ci] (a872414b)
+- assets(2026-12-24): social image and cards for python-htmlparser-br-handle-endtag-joins-words (4d6e206a)
+
+---
+
 # Release v1.40.3
 
 **Release Date**: 2026-12-25
