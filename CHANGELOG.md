@@ -1,3 +1,14 @@
+# Release v1.40.3
+
+**Release Date**: 2026-12-25
+
+## Changes since v1.40.2
+
+- chore: release v1.40.3 [skip ci] (b6beab0c)
+- post(2026-12-24): Python HTMLParser Joins Words at br? Check handle_endtag (Tier 1) (a37b30f9)
+
+---
+
 # Release v1.40.2
 
 **Release Date**: 2026-12-24
