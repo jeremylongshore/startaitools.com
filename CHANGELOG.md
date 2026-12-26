@@ -1,3 +1,14 @@
+# Release v1.40.6
+
+**Release Date**: 2026-12-26
+
+## Changes since v1.40.5
+
+- chore: release v1.40.6 [skip ci] (a640def5)
+- assets(2026-12-25): social image and cards for python-imports-stale-package-pip-freeze-shows-pinned-version (3a80d6eb)
+
+---
+
 # Release v1.40.5
 
 **Release Date**: 2026-12-26
