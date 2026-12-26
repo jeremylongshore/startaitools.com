@@ -1,3 +1,14 @@
+# Release v1.40.5
+
+**Release Date**: 2026-12-26
+
+## Changes since v1.40.4
+
+- chore: release v1.40.5 [skip ci] (72f7d695)
+- post(2026-12-25): Python Imports a Different Pillow Than pip freeze Shows (Tier 1) (7a55bb15)
+
+---
+
 # Release v1.40.4
 
 **Release Date**: 2026-12-25
