@@ -1,3 +1,14 @@
+# Release v1.40.7
+
+**Release Date**: 2026-12-27
+
+## Changes since v1.40.6
+
+- chore: release v1.40.7 [skip ci] (30b0f58d)
+- post(2026-12-26): npm debug Package Lists Every Environment Variable at Load (Tier 1) (37581384)
+
+---
+
 # Release v1.40.6
 
 **Release Date**: 2026-12-26
