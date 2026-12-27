@@ -1,3 +1,14 @@
+# Release v1.40.8
+
+**Release Date**: 2026-12-27
+
+## Changes since v1.40.7
+
+- chore: release v1.40.8 [skip ci] (9e3c800c)
+- assets(2026-12-26): social image and cards for node-debug-package-lists-environment-variables-esbuild-alias (6c698773)
+
+---
+
 # Release v1.40.7
 
 **Release Date**: 2026-12-27
