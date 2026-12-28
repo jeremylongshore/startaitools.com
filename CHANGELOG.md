@@ -1,3 +1,14 @@
+# Release v1.40.10
+
+**Release Date**: 2026-12-28
+
+## Changes since v1.40.9
+
+- chore: release v1.40.10 [skip ci] (49a18220)
+- post(2026-12-27): cosign CertificateIdentity Mismatch in a Reusable Workflow (Tier 1) (62a25b4c)
+
+---
+
 # Release v1.40.9
 
 **Release Date**: 2026-12-27
