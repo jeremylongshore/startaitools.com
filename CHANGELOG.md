@@ -1,3 +1,14 @@
+# Release v1.40.11
+
+**Release Date**: 2026-12-28
+
+## Changes since v1.40.10
+
+- chore: release v1.40.11 [skip ci] (703af1cb)
+- assets(2026-12-27): social image and cards for cosign-certificate-identity-reusable-github-workflow (47b642f2)
+
+---
+
 # Release v1.40.10
 
 **Release Date**: 2026-12-28
