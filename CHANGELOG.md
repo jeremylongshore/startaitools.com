@@ -1,3 +1,14 @@
+# Release v1.40.12
+
+**Release Date**: 2026-12-29
+
+## Changes since v1.40.11
+
+- chore: release v1.40.12 [skip ci] (529b84d8)
+- post(2026-12-28): Fix the import.meta.url Main Check So npx Starts Your CLI (Tier 1) (0e74b7ba)
+
+---
+
 # Release v1.40.11
 
 **Release Date**: 2026-12-28
