@@ -1,3 +1,14 @@
+# Release v1.40.13
+
+**Release Date**: 2026-12-29
+
+## Changes since v1.40.12
+
+- chore: release v1.40.13 [skip ci] (5cd43334)
+- assets(2026-12-28): social image and cards for import-meta-url-main-check-fails-npm-bin-symlink (f220d931)
+
+---
+
 # Release v1.40.12
 
 **Release Date**: 2026-12-29
