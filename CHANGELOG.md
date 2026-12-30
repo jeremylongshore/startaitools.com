@@ -1,3 +1,14 @@
+# Release v1.40.14
+
+**Release Date**: 2026-12-30
+
+## Changes since v1.40.13
+
+- chore: release v1.40.14 [skip ci] (e88741e1)
+- post(2026-12-29): PostgreSQL now() vs statement_timestamp() After a Lock Wait (Tier 1) (75690bcd)
+
+---
+
 # Release v1.40.13
 
 **Release Date**: 2026-12-29
