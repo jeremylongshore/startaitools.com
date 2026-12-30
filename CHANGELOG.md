@@ -1,3 +1,14 @@
+# Release v1.40.15
+
+**Release Date**: 2026-12-30
+
+## Changes since v1.40.14
+
+- chore: release v1.40.15 [skip ci] (046e1a72)
+- assets(2026-12-29): social image and cards for postgresql-now-stale-after-lock-wait (5985ce78)
+
+---
+
 # Release v1.40.14
 
 **Release Date**: 2026-12-30
