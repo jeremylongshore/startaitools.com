@@ -1,3 +1,14 @@
+# Release v1.40.16
+
+**Release Date**: 2026-12-31
+
+## Changes since v1.40.15
+
+- chore: release v1.40.16 [skip ci] (14825f25)
+- post(2026-12-30): HiGHS time_limit: Why a Second LP Run Stops at Once (Tier 1) (0e528698)
+
+---
+
 # Release v1.40.15
 
 **Release Date**: 2026-12-30
