@@ -1,3 +1,14 @@
+# Release v1.40.17
+
+**Release Date**: 2026-12-31
+
+## Changes since v1.40.16
+
+- chore: release v1.40.17 [skip ci] (91e58c79)
+- assets(2026-12-30): social image and cards for highs-time-limit-second-run-lp-stops-mip-overruns (30673ddd)
+
+---
+
 # Release v1.40.16
 
 **Release Date**: 2026-12-31
