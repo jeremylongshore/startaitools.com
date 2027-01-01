@@ -1,3 +1,14 @@
+# Release v1.40.18
+
+**Release Date**: 2027-01-01
+
+## Changes since v1.40.17
+
+- chore: release v1.40.18 [skip ci] (9e7d3cc5)
+- post(2026-12-31): Python Runs Old Code After an Edit? Check __pycache__ (Tier 1) (27ed31be)
+
+---
+
 # Release v1.40.17
 
 **Release Date**: 2026-12-31
