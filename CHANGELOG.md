@@ -1,3 +1,14 @@
+# Release v1.40.19
+
+**Release Date**: 2027-01-01
+
+## Changes since v1.40.18
+
+- chore: release v1.40.19 [skip ci] (52518fbd)
+- assets(2026-12-31): social image and cards for python-runs-old-code-stale-pyc-pycache (030de05b)
+
+---
+
 # Release v1.40.18
 
 **Release Date**: 2027-01-01
