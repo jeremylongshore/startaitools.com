@@ -1,3 +1,14 @@
+# Release v1.40.20
+
+**Release Date**: 2027-01-01
+
+## Changes since v1.40.19
+
+- chore: release v1.40.20 [skip ci] (304c7f61)
+- chore(methodology): 2026-12 calibration report + pattern updates (c18c0ae0)
+
+---
+
 # Release v1.40.19
 
 **Release Date**: 2027-01-01
