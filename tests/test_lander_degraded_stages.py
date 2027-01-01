@@ -626,3 +626,57 @@ def test_pending_publication_is_not_a_failure(tmp_path):
         "Overall STATUS: FAILED (x)\n",
         "Overall STATUS: PENDING (published; page not live within 1500s)\n",
     ]) == 0
+
+
+@pytest.mark.parametrize(
+    ("guard_rc", "push_rc", "rebase_fails", "ahead", "attempts", "expected_rc", "expected"),
+    [
+        (1, 0, False, 1, 0, 11, "pre-push publication check refused; zero push attempts"),
+        (1, 0, False, 0, 0, 12, "pre-push publication check refused; zero push attempts"),
+        (0, 42, False, 1, 2, 11, "after 2 push attempt(s)"),
+        (0, 42, True, 1, 1, 11, "after 1 push attempt(s)"),
+        (0, 0, False, 1, 1, 0, "Pushed to origin/master"),
+    ],
+)
+def test_publication_guard_reports_actual_git_pushes(
+    tmp_path, guard_rc, push_rc, rebase_fails, ahead, attempts, expected_rc, expected
+):
+    start = LAND.index('if ! python3 "$WORKSPACE_HELPER" publication-check')
+    stop = LAND.index('python3 "$WORKSPACE_HELPER" complete', start)
+    trace = tmp_path / "pushes"
+    trace.touch()
+    result = shell(
+        f"""
+source {shlex.quote(str(SCRIPTS / "lib-cron-common.sh"))}
+DEPLOY_BRANCH=master TARGET_DATE=2030-01-01 SLUG=fixture
+WORKSPACE_HELPER=offline-helper BLOG_RUN_MANIFEST=local-manifest LOG=fixture.log
+BLOG_POST_PUSH_ATTEMPTS=2 BLOG_POST_PUSH_BACKOFF_SECS=0
+git() {{
+  case "$1" in
+    push) echo attempted >> pushes; return {push_rc} ;;
+    rev-list) echo {ahead} ;;
+    fetch) return 0 ;;
+    merge-base) return {int(rebase_fails)} ;;
+    *) return 97 ;;
+  esac
+}}
+python3() {{
+  case "$2" in
+    publication-check) return {guard_rc} ;;
+    rebase-onto-remote) return {int(rebase_fails)} ;;
+    *) return 98 ;;
+  esac
+}}
+log() {{ echo "$*"; }}
+urgent_alert() {{ echo "ALERT $*"; }}
+{LAND[start:stop]}
+""",
+        tmp_path,
+    )
+    assert result.returncode == expected_rc, result.stdout + result.stderr
+    assert expected in result.stdout
+    assert len(trace.read_text().splitlines()) == attempts
+    if guard_rc:
+        assert "push FAILED" not in result.stdout
+    if push_rc:
+        assert f"git exit {push_rc}" in result.stdout
