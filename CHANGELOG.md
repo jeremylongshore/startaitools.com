@@ -1,3 +1,14 @@
+# Release v1.40.21
+
+**Release Date**: 2027-01-01
+
+## Changes since v1.40.20
+
+- chore: release v1.40.21 [skip ci] (b825177f)
+- docs(retro): December 2026 monthly retrospective (3afd5ae6)
+
+---
+
 # Release v1.40.20
 
 **Release Date**: 2027-01-01
