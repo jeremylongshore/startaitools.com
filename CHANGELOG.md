@@ -1,3 +1,14 @@
+# Release v1.40.22
+
+**Release Date**: 2027-01-02
+
+## Changes since v1.40.21
+
+- chore: release v1.40.22 [skip ci] (99e21f5b)
+- post(2027-01-01): Docker Exit Code 0 With OOMKilled True: Why --rm Hides It (Tier 1) (379856a7)
+
+---
+
 # Release v1.40.21
 
 **Release Date**: 2027-01-01
