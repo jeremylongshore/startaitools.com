@@ -1,3 +1,14 @@
+# Release v1.40.23
+
+**Release Date**: 2027-01-02
+
+## Changes since v1.40.22
+
+- chore: release v1.40.23 [skip ci] (c15097b5)
+- assets(2027-01-01): social image and cards for docker-exit-code-0-process-oomkilled (6e493401)
+
+---
+
 # Release v1.40.22
 
 **Release Date**: 2027-01-02
